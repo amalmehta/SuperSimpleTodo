@@ -8,6 +8,8 @@ final class TaskStore: ObservableObject {
     @Published private(set) var events: [ActivityEvent] = []
     /// Known tag names in display order (offered in menus and Settings).
     @Published private(set) var tags: [String] = []
+    /// Tags that are categories, with their colour. A task has at most one category.
+    @Published private(set) var categories: [String: CategoryColor] = [:]
     /// Set by the window so ⌘Z / ⇧⌘Z work; nil in tests unless a test sets one.
     var undoManager: UndoManager?
 
@@ -18,6 +20,9 @@ final class TaskStore: ObservableObject {
     private var tagsURL: URL {
         fileURL.deletingLastPathComponent().appendingPathComponent("Tags.json")
     }
+    private var categoriesURL: URL {
+        fileURL.deletingLastPathComponent().appendingPathComponent("Categories.json")
+    }
     /// Written by the sections version of the app; read once by `migrateSections` to carry its names over as tags.
     private var legacySectionsURL: URL {
         fileURL.deletingLastPathComponent().appendingPathComponent("Sections.json")
@@ -25,7 +30,18 @@ final class TaskStore: ObservableObject {
 
     static let starterTags = ["Daily", "Fitness", "Work", "Study"]
 
+    /// True when the app was launched only to host the unit tests (Xcode sets this variable for that run).
+    nonisolated static var isTestHost: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+
+    /// Where the test host keeps its data: a fresh empty folder per run, so tests never read or write yours.
+    nonisolated static let testHostFileURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("SuperSimpleTodo-TestHost-\(UUID().uuidString)", isDirectory: true)
+        .appendingPathComponent("Tasks.json")
+
     nonisolated static var defaultFileURL: URL {
+        if isTestHost { return testHostFileURL }
         // For trying the app on sample data: `open "Super Simple Todo.app" --args -TasksFile /path/Tasks.json`
         if let path = UserDefaults.standard.string(forKey: "TasksFile") {
             return URL(fileURLWithPath: path)
@@ -66,6 +82,15 @@ final class TaskStore: ObservableObject {
         TagFilter(tag: tag).apply(to: sortedTasks, hideDone: hideDone)
     }
 
+    /// Category names in tag order.
+    var categoryNames: [String] { tags.filter { categories[$0] != nil } }
+
+    /// Tags that aren't categories, in order.
+    var plainTags: [String] { tags.filter { categories[$0] == nil } }
+
+    /// The task's category: its first tag that is one.
+    func category(of task: TaskItem) -> String? { task.tags.first { categories[$0] != nil } }
+
     // MARK: Tasks
 
     /// Adds a task. Words like "!", "!!" or "!!!" set Low, Medium or High priority, each "#word"
@@ -76,8 +101,9 @@ final class TaskStore: ObservableObject {
         change("Add Task") {
             // A repeating task with no day given is due today.
             let deadline = parsed.deadline ?? (parsed.repeatRule == nil ? nil : Calendar.current.startOfDay(for: Date()))
+            let typed = parsed.tags.compactMap { ensureTag(Self.tagName(fromTag: $0)) }.uniqued()
             let task = TaskItem(title: parsed.title, priority: parsed.priority,
-                                tags: parsed.tags.compactMap { ensureTag(Self.tagName(fromTag: $0)) }.uniqued(),
+                                tags: withOneCategory(typed),
                                 deadline: deadline, link: parsed.link, repeatRule: parsed.repeatRule)
             tasks.append(task)
             log(.added, task)
@@ -106,7 +132,11 @@ final class TaskStore: ObservableObject {
                 tasks[i].repeatRule = rule
                 if tasks[i].deadline == nil { tasks[i].deadline = Calendar.current.startOfDay(for: Date()) }
             }
-            for name in newTags.compactMap(ensureTag) where !tasks[i].tags.contains(name) {
+            let typed = newTags.compactMap(ensureTag)
+            if let category = typed.first(where: { categories[$0] != nil }) {
+                tasks[i].tags = [category] + tasks[i].tags.filter { categories[$0] == nil }
+            }
+            for name in typed where categories[name] == nil && !tasks[i].tags.contains(name) {
                 tasks[i].tags.append(name)
             }
             if !samePriority {
@@ -285,6 +315,7 @@ final class TaskStore: ObservableObject {
             tasks = []
             events = []
             tags = []
+            categories = [:]
         }
     }
 
@@ -333,6 +364,11 @@ final class TaskStore: ObservableObject {
             for j in tasks.indices {
                 tasks[j].tags = tasks[j].tags.map { $0 == old ? trimmed : $0 }
             }
+            // History follows the rename, so Activity's balance still counts it under the same category.
+            for j in events.indices {
+                events[j].tags = events[j].tags.map { $0 == old ? trimmed : $0 }
+            }
+            if let color = categories.removeValue(forKey: old) { categories[trimmed] = color }
         }
         return true
     }
@@ -341,6 +377,7 @@ final class TaskStore: ObservableObject {
     func deleteTag(_ name: String) {
         change("Delete Tag") {
             tags.removeAll { $0 == name }
+            categories[name] = nil
             for j in tasks.indices { tasks[j].tags.removeAll { $0 == name } }
         }
     }
@@ -358,10 +395,43 @@ final class TaskStore: ObservableObject {
             tasks[i].touchedAt = Date()
             if tasks[i].tags.contains(tag) {
                 tasks[i].tags.removeAll { $0 == tag }
+            } else if categories[tag] != nil {
+                tasks[i].tags = [tag] + tasks[i].tags.filter { categories[$0] == nil }
             } else {
                 tasks[i].tags.append(tag)
             }
         }
+    }
+
+    // MARK: Categories
+
+    /// Puts tasks in a category, replacing the one they had, or takes them out of any (nil).
+    func setCategory(_ name: String?, for ids: Set<UUID>) {
+        guard name.map({ categories[$0] != nil }) ?? true else { return }
+        let indices = tasks.indices.filter { ids.contains(tasks[$0].id) && category(of: tasks[$0]) != name }
+        guard !indices.isEmpty else { return }
+        change(name == nil ? "Remove Category" : "Set Category") {
+            for i in indices {
+                tasks[i].tags = (name.map { [$0] } ?? []) + tasks[i].tags.filter { categories[$0] == nil }
+                tasks[i].touchedAt = Date()
+            }
+        }
+    }
+
+    /// Makes a tag a category with this colour, changes its colour, or (nil) makes it a plain tag again.
+    /// Tasks keep their tags either way; a task that ends up with two categories keeps both until one is changed.
+    func setCategoryColor(_ color: CategoryColor?, for tag: String) {
+        guard tags.contains(tag), categories[tag] != color else { return }
+        let actionName = color == nil ? "Make Plain Tag" : (categories[tag] == nil ? "Make Category" : "Change Colour")
+        change(actionName) { categories[tag] = color }
+    }
+
+    /// Typed or imported tags with at most one category: the first one, moved to the front. Later
+    /// categories are dropped (a task belongs to one area); plain tags keep their order.
+    private func withOneCategory(_ names: [String]) -> [String] {
+        let plain = names.filter { categories[$0] == nil }
+        guard let first = names.first(where: { categories[$0] != nil }) else { return plain }
+        return [first] + plain
     }
 
     // MARK: History
@@ -394,7 +464,7 @@ final class TaskStore: ObservableObject {
 
     /// Everything in the store, for File ▸ Export….
     func backup(exportedAt: Date = Date()) -> Backup {
-        Backup(exportedAt: exportedAt, tags: tags, tasks: tasks, activity: events)
+        Backup(exportedAt: exportedAt, tags: tags, tasks: tasks, activity: events, categories: categories)
     }
 
     /// Brings in an exported file as one undo step. Replace swaps everything for the file's contents.
@@ -404,9 +474,11 @@ final class TaskStore: ObservableObject {
     func importBackup(_ backup: Backup, mode: ImportMode) -> ImportSummary {
         var summary = ImportSummary()
         change("Import") {
+            let keptColors = categories
             if mode == .replace {
                 tasks = []
                 tags = []
+                categories = [:]
                 events = backup.activity
                 summary.eventsAdded = events.count
             } else {
@@ -416,6 +488,12 @@ final class TaskStore: ObservableObject {
                 summary.eventsAdded = newEvents.count
             }
             backup.tags.forEach { _ = ensureTag($0) }
+            // A file from before categories has none: keep this Mac's colours for the tags it brings.
+            for (name, color) in backup.categories ?? keptColors {
+                if let tag = tags.first(where: { $0.caseInsensitiveCompare(name) == .orderedSame }), categories[tag] == nil {
+                    categories[tag] = color
+                }
+            }
             let taskIDs = Set(tasks.map(\.id))
             for var task in backup.tasks {
                 guard !taskIDs.contains(task.id) else {
@@ -537,12 +615,12 @@ final class TaskStore: ObservableObject {
     // MARK: Changes, undo and saving
 
     private struct Snapshot {
-        var tasks: [TaskItem], events: [ActivityEvent], tags: [String]
+        var tasks: [TaskItem], events: [ActivityEvent], tags: [String], categories: [String: CategoryColor]
     }
 
     /// Runs a change, saves, and registers an undo step that restores the state from before it.
     private func change(_ actionName: String, _ body: () -> Void) {
-        let before = Snapshot(tasks: tasks, events: events, tags: tags)
+        let before = Snapshot(tasks: tasks, events: events, tags: tags, categories: categories)
         body()
         registerUndo(restoring: before, actionName: actionName)
         save()
@@ -553,10 +631,12 @@ final class TaskStore: ObservableObject {
         guard let undoManager else { return }
         undoManager.registerUndo(withTarget: self) { store in
             MainActor.assumeIsolated {
-                let current = Snapshot(tasks: store.tasks, events: store.events, tags: store.tags)
+                let current = Snapshot(tasks: store.tasks, events: store.events, tags: store.tags,
+                                       categories: store.categories)
                 store.tasks = snapshot.tasks
                 store.events = snapshot.events
                 store.tags = snapshot.tags
+                store.categories = snapshot.categories
                 store.registerUndo(restoring: current, actionName: actionName)
                 store.save()
             }
@@ -596,7 +676,34 @@ final class TaskStore: ObservableObject {
         let migrated = migrateSections(hasTagsFile: savedTags != nil, hasActivityFile: savedEvents != nil, decoder)
         // A tag used on a task but missing from the list (e.g. a hand-edited file) is added to it.
         for name in tasks.flatMap(\.tags) where !tags.contains(name) { tags.append(name) }
-        if migrated { save() }
+        let savedCategories = read([String: CategoryColor].self, from: categoriesURL, decoder)
+        if let savedCategories {
+            categories = savedCategories
+            for name in categories.keys.sorted() where !tags.contains(name) { tags.append(name) }
+        } else {
+            seedCategories()
+        }
+        if migrated || savedCategories == nil { save() }
+    }
+
+    /// First launch with categories: adds the starter categories ahead of the other tags, folding the
+    /// old starter tags in (Fitness becomes Health and Study becomes Learning, on tasks and in history,
+    /// unless that name is already a tag). Not an undo step; saved straight away so it runs once.
+    private func seedCategories() {
+        for (old, new) in Categories.folds {
+            guard let oldName = tags.first(where: { $0.caseInsensitiveCompare(old) == .orderedSame }),
+                  !tags.contains(where: { $0.caseInsensitiveCompare(new) == .orderedSame }) else { continue }
+            tags = tags.map { $0 == oldName ? new : $0 }
+            for i in tasks.indices { tasks[i].tags = tasks[i].tags.map { $0 == oldName ? new : $0 } }
+            for i in events.indices { events[i].tags = events[i].tags.map { $0 == oldName ? new : $0 } }
+        }
+        var seeded: [String] = []
+        for (name, color) in Categories.starter {
+            let existing = tags.first { $0.caseInsensitiveCompare(name) == .orderedSame } ?? name
+            categories[existing] = color
+            seeded.append(existing)
+        }
+        tags = seeded + tags.filter { !seeded.contains($0) }
     }
 
     /// The `"section"` key on tasks and logged actions saved by the sections version.
@@ -673,6 +780,7 @@ final class TaskStore: ObservableObject {
             try encoder.encode(tasks).write(to: fileURL, options: .atomic)
             try encoder.encode(events).write(to: activityURL, options: .atomic)
             try encoder.encode(tags).write(to: tagsURL, options: .atomic)
+            try encoder.encode(categories).write(to: categoriesURL, options: .atomic)
         } catch {
             NSLog("Super Simple Todo: could not save tasks: \(error)")
         }

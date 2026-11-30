@@ -23,9 +23,13 @@ flowchart TD
     m4 --> m6["M6 Spec brought up to the meta doc - 2026-11-09 to 2026-11-10"]
     dArc["Decisions - archive open tasks not for now and stale ones; searchable + offered while typing; toggle on Tasks tab; Archive Done; nudge after 30 days untouched; open ones first"] --> m7
     m6 --> m7["M7 Archive - 2026-11-14 to 2026-11-15"]
+    dDuet["Decisions - ten improvements compared with Claude Duet; editorial look; notifications first"] --> m8
+    m7 --> m8["M8 Needs-you brief, reminders, repeat, snooze, notes, search, menu bar - 2026-11-30"]
+    dCat["Decisions - categories are coloured tags, one per task; seven starters in colour families; Fitness and Study fold in; balance bar on Activity"] --> m9
+    m8 --> m9["M9 Categories - 2026-11-30"]
     dRepo["Decision - private GitHub repo"] --> now
-    m5 --> now["Now - main after PR 1 and PR 2, 2026-11-15"]
-    m7 --> now
+    m5 --> now["Now - categories branch, 2026-11-30"]
+    m9 --> now
 ```
 
 - **M1, 2026-10-06:** The first Mac checklist app, with settings, tests and a system design doc.
@@ -35,6 +39,8 @@ flowchart TD
 - **M5, 2026-10-21 to 2026-11-15:** Export and import of everything as one versioned JSON file, plus docs. It was committed on 2026-10-21, reverted on 2026-10-22 (no reason recorded), redone on the `export-import` branch, and merged as PR #1 on 2026-11-15.
 - **M6, 2026-11-09 to 2026-11-10:** The spec was brought up to date with the author's meta doc (a shared document of guidance across projects), with the shared shortcuts added, and a line was added on fitting how people naturally interact with the world.
 - **M7, 2026-11-14 to 2026-11-15:** An archive for open tasks that aren't for now and tasks that went stale. You can bring tasks back from a search or while typing, and Archive Done replaces the old Clear Done. It was merged as PR #2.
+- **M8, 2026-11-30:** Ten improvements chosen after comparing with Claude Duet: a "Needs you today" brief, opt-in deadline reminders, Plan my day with Claude, repeating tasks, Snooze, notes, ⌘F search, a menu bar panel with ⌃⌥Space Quick Add, an opening animation and a privacy section in Settings, plus an editorial redesign. It was merged as PR #3.
+- **M9, 2026-11-30:** Categories: tags with a colour (Work, Learning, Home, Health, Fun, Hobbies, People), one per task, shown as tinted labels, with a "Ticked off by category" bar on Activity. The author wanted to see areas at a glance, keep each task in one area, use a fixed set and see their balance. They chose coloured tags over a separate field, so typing, filtering and export reuse what tags already do.
 
 ## Code map
 

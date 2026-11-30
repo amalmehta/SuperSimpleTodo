@@ -132,8 +132,17 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(counts.map { "\($0.kind.rawValue)=\($0.count)" }, ["deleted=1", "added=2", "completed=1"])
     }
 
+    func testTestRunsNeverUseYourDataFolder() {
+        XCTAssertTrue(TaskStore.isTestHost)
+        let url = TaskStore.defaultFileURL
+        XCTAssertEqual(url, TaskStore.testHostFileURL)
+        XCTAssertFalse(url.path.contains("Application Support"), url.path)
+        XCTAssertTrue(url.path.hasPrefix(FileManager.default.temporaryDirectory.path), url.path)
+    }
+
     func testFreshStoreHasStarterTags() {
-        XCTAssertEqual(TaskStore(fileURL: fileURL).tags, ["Daily", "Fitness", "Work", "Study"])
+        // The seven starter categories, then Daily (Fitness and Study fold into Health and Learning).
+        XCTAssertEqual(TaskStore(fileURL: fileURL).tags, Categories.starter.map(\.name) + ["Daily"])
     }
 
     func testHashTagsAddTagsAndCreateNewOnes() {
@@ -146,7 +155,7 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(store.tasks.map(\.title), ["Run 5k", "Ship report", "Read paper", "Fix C# bug #1", "#study"])
         XCTAssertEqual(store.tasks.map(\.tags), [["Fitness", "Daily"], ["Work"], ["Deep work"], [], []])
         XCTAssertEqual(store.tasks.map(\.priority), [.medium, .high, .none, .none, .none])
-        XCTAssertEqual(store.tags, ["Daily", "Fitness", "Work", "Study", "Deep work"])
+        XCTAssertEqual(store.tags, Categories.starter.map(\.name) + ["Daily", "Fitness", "Deep work"])
         let reloaded = TaskStore(fileURL: fileURL)
         XCTAssertEqual(reloaded.tags, store.tags)
         XCTAssertEqual(reloaded.tasks.map(\.tags), store.tasks.map(\.tags))
@@ -207,8 +216,9 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(store.tasks.map(\.tags), [["Daily"], ["Gym"], ["Work"], [], ["Deep work"], ["Gym"]])
         XCTAssertEqual(store.tasks.map(\.priority), [.none, .medium, .high, .none, .low, .low])
         XCTAssertEqual(store.tasks.map(\.isDone), [false, false, true, false, false, false])
-        // Sections.json's order becomes the tag order, empty sections included; the starters aren't added.
-        XCTAssertEqual(store.tags, ["Daily", "Gym", "Work", "Errands", "Deep work"])
+        // Sections.json's order becomes the tag order, empty sections included; the starter tags aren't
+        // added, but the starter categories go first (Work is one of them).
+        XCTAssertEqual(store.tags, Categories.starter.map(\.name) + ["Daily", "Gym", "Errands", "Deep work"])
         // Logged actions keep their section as a tag, even one deleted since ("Garden"), which isn't a known tag.
         XCTAssertEqual(store.events.map(\.tags), [["Daily"], ["Gym"], ["Work"], ["Work"], [], ["Garden"]])
         XCTAssertEqual(store.events.map(\.detail), [nil, nil, "High", nil, nil, nil])
@@ -244,7 +254,7 @@ final class TaskStoreTests: XCTestCase {
         try Data(#"["Gym"]"#.utf8).write(to: dir.appendingPathComponent("Sections.json"))
         let store = TaskStore(fileURL: fileURL)
         XCTAssertEqual(store.tasks.map(\.tags), [["Gym"], []])
-        XCTAssertEqual(store.tags, ["Gym"])
+        XCTAssertEqual(store.tags, Categories.starter.map(\.name) + ["Gym"])
         XCTAssertEqual(store.events.map(\.taskTitle), ["Squats", "Stretch"])
     }
 

@@ -498,7 +498,31 @@ Decided without asking (2026-11-30):
 - Look: New York (the system serif) for headings, since Newsreader isn't installed or bundled; a muted blue accent and terracotta only for High priority and Overdue. Priority shows as a 3 pt bar at the row's left (terracotta High, blue Medium, pale blue Low) with a hover label; the colour key line is gone. The progress ring and greeting icons are gone; the subline reads "Good morning · 2 of 9 done".
 - Export stays at format version 1: `repeat`, `snoozedUntil` and `notes` are optional, so older files import and older builds ignore them.
 
+Asked and answered (2026-11-30, categories):
+- Request: "make a flag for fun / work / hobbies / health / etc (different categories)".
+- What it's for (all four picked, no reasons given): see a task's area at a glance, one area per task, a fixed set rather than freeform, and see the balance across areas.
+- Shape: coloured tags, one per task. A category is a tag with a colour; other tags stay grey.
+- Starter set: all seven: Work, Learning, Home, Health, Fun, Hobbies, People.
+- A task spanning two areas ("Run with Sam"): pick the main one; the other angle can be a plain tag.
+- Look: a tinted label after the title (priority keeps the left bar).
+- Balance: a thin bar on Activity for the chosen range, above the existing chart, which stays as it is.
+- Old starter tags: fold in. Fitness becomes Health, Study becomes Learning, Work becomes the Work category, and Daily stays a plain tag.
+
+Decided without asking (2026-11-30, categories):
+- Definitions: "category" = a tag listed in Categories.json with a colour. "One per task" = adding, renaming, right-click ▸ Category or ticking a category replaces the task's category; the first one typed in a new task wins and later ones are dropped. "Balance" = Completed events in the range, under the first tag on the event that is a category now (else "No category"); each tick counts, and unticks don't subtract, matching "Completed today · this week".
+- Colours by similarity: blues for Work (blue), Learning (indigo) and Home (teal); green for Health; warm tones for Fun (amber), Hobbies (rose) and People (plum). No terracotta, which stays for High and Overdue. Checked by script: text on its chip is 4.5:1 or better in both modes, and the closest pair (blue and indigo) is about 10 CIEDE2000 apart.
+- Typing a new #word makes a plain tag, never a category; a tag becomes a category only by picking a colour in Settings ▸ Tags and Categories (a dot beside each tag). That keeps the set fixed unless you change it.
+- Right-click ▸ Category ▸ None / one category; Tags ▸ now lists only plain tags.
+- Seeding runs once, when Categories.json is missing: the categories go first in the tag list, and a fold is skipped if the new name is already a tag. Delete All leaves an empty Categories.json, so the starters don't come back.
+- Renaming a tag now renames it in history too, so the balance keeps old completions in the right category. Deleting a tag still leaves history alone.
+- A task that already holds two categories (when you colour a tag it has next to another) keeps both until you change it; nothing is dropped from existing tasks silently.
+- Export stays at format version 1, with an optional `categories` key; importing a file without it keeps this Mac's colours.
+- Not built: categories in the Calendar's dots, the menu bar panel or the morning brief; a category picker in Quick Add (typing #health works there).
+
 CHANGELOG:
+
+- 2026-11-30 — test runs no longer use your real data: under XCTest the app's store points at a throwaway temp folder and the snooze, reminder and hot-key jobs don't start (before, a test run opened Application Support and could have cleared real reminders); 115 unit tests
+- 2026-11-30 — categories: coloured tags, one per task (Work, Learning, Home, Health, Fun, Hobbies, People; Fitness and Study fold into Health and Learning), shown as tinted labels; right-click ▸ Category; Settings ▸ Tags and Categories with a colour dot per tag; "Ticked off by category" bar on Activity; Categories.json and an optional `categories` export key (format version 1 kept); tag renames now follow into history; 114 unit tests
 
 - 2026-11-30 — ten improvements compared with Claude Duet: a "Needs you today" brief (Show just these), deadline notifications (opt-in, daily digest), Plan my day with Claude (⇧⌘P), repeating tasks (@daily/@weekdays/@weekly/@monthly), Snooze until a date, notes, ⌘F search, a menu bar panel and ⌃⌥Space Quick Add, an opening animation, and Settings ▸ Your Data (Show in Finder, Export, Delete All); editorial revamp (serif date heading, hairline rows, priority bars, one blue accent and terracotta); -Appearance launch option; threat model in SYSTEM-DESIGN; 101 unit tests
 

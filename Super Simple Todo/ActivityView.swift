@@ -39,6 +39,12 @@ struct ActivityView: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
 
+            CategoryBalanceBar(shares: categoryBalance(store.events, categories: store.categories,
+                                                       order: store.tags, days: days),
+                               days: days)
+                .padding(.horizontal, 12)
+                .padding(.top, 14)
+
             chart
                 .frame(height: 170)
                 .padding(.horizontal, 12)
@@ -249,6 +255,69 @@ struct EventRow: View {
     }
 }
 
+/// How finished tasks split across categories over the chosen range: one thin bar, then each
+/// category's count. Colour is never the only cue, since every segment is named in the line below.
+struct CategoryBalanceBar: View {
+    let shares: [CategoryShare]
+    let days: Int
+
+    private var total: Int { shares.reduce(0) { $0 + $1.count } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Ticked off by category, last \(days) days")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .help("Each tick counts once, so a repeating task counts every time it's done. A task counts under the category it had when ticked.")
+            if total == 0 {
+                Text("Nothing ticked off in this range yet. Give tasks a category (type #work or #health, or right-click \u{25B8} Category) and your balance shows here.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                GeometryReader { geo in
+                    HStack(spacing: 2) {
+                        ForEach(shares) { share in
+                            Rectangle()
+                                .fill(fill(share))
+                                .frame(width: max(3, (geo.size.width - CGFloat(shares.count - 1) * 2)
+                                                  * CGFloat(share.count) / CGFloat(total)))
+                        }
+                    }
+                    .clipShape(Capsule())
+                }
+                .frame(height: 8)
+                .animation(.easeOut(duration: 0.2), value: shares)
+                legend
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Ticked off by category, last \(days) days")
+        .accessibilityValue(total == 0 ? "None yet" : shares.map { "\($0.label) \($0.count)" }.joined(separator: ", "))
+    }
+
+    private func fill(_ share: CategoryShare) -> Color {
+        share.color?.color ?? Color.secondary.opacity(0.3)
+    }
+
+    private var legend: some View {
+        // Fills each line, then wraps, so seven categories take two short lines rather than seven.
+        FlowLayout(spacing: 12, lineSpacing: 4) { legendItems }
+            .font(.caption)
+    }
+
+    @ViewBuilder
+    private var legendItems: some View {
+        ForEach(shares) { share in
+            HStack(spacing: 4) {
+                Circle().fill(fill(share)).frame(width: 7, height: 7)
+                Text(share.label).foregroundStyle(share.name == nil ? .tertiary : .secondary)
+                Text("\(share.count)").monospacedDigit().foregroundStyle(.primary)
+            }
+        }
+    }
+}
+
 /// Key for the chart: each action's color plus its symbol, so color is never the only cue.
 struct ActivityLegend: View {
     var body: some View {
@@ -281,5 +350,50 @@ extension ActivityEvent.Kind {
                            green: CGFloat((hex >> 8) & 0xff) / 255,
                            blue: CGFloat(hex & 0xff) / 255, alpha: 1)
         })
+    }
+}
+
+/// Lays views out left to right, starting a new line when the next one wouldn't fit.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let width = rows.map { $0.width }.max() ?? 0
+        let height = rows.reduce(0) { $0 + $1.height } + CGFloat(max(rows.count - 1, 0)) * lineSpacing
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .unspecified)
+                x += size.width + spacing
+            }
+            y += row.height + lineSpacing
+        }
+    }
+
+    private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let needed = rows[rows.count - 1].indices.isEmpty ? size.width : rows[rows.count - 1].width + spacing + size.width
+            if needed > width, !rows[rows.count - 1].indices.isEmpty {
+                rows.append(Row())
+            }
+            var row = rows[rows.count - 1]
+            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+            rows[rows.count - 1] = row
+        }
+        return rows.filter { !$0.indices.isEmpty }
     }
 }

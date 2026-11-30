@@ -16,12 +16,13 @@
 │   │                             deadline labels and picker, next-step links (NextStep), empty states, celebration, right-click menus
 │   ├── CalendarView.swift        Calendar tab: month grid with deadline dots, the selected day's due and finished tasks
 │   ├── Theme.swift               Warm background, hairline, the blue accent and terracotta, for light and dark mode
-│   ├── ActivityView.swift        Activity tab: summary line, daily chart, legend, hover tooltip, editable timeline, history editor
+│   ├── ActivityView.swift        Activity tab: summary line, "Ticked off by category" bar, daily chart, legend, hover tooltip, editable timeline, history editor
 │   ├── Archive.swift             Archive search (word starts, the add field's offer) and the 30-day untouched-task rule
 │   ├── ArchiveViews.swift        The untouched-tasks bar, archived task cards, the "In your archive" list under the add field
+│   ├── Categories.swift          Category colours (light/dark), the starter set and old-tag folds, the colours environment value, the Activity balance count
 │   ├── TagFilter.swift           The tag filter (TagFilter) and the # autocomplete's parsing, ranking and matching (TagAutocomplete)
 │   ├── KeyboardControl.swift     Arrow-key and after-delete selection (ListNavigation), the shortcut list for Settings
-│   ├── SettingsView.swift        Settings: Hide done tasks, Reminders, Menu Bar and Quick Add, Tags, History, Your Data, Keyboard Shortcuts
+│   ├── SettingsView.swift        Settings: Hide done tasks, Reminders, Menu Bar and Quick Add, Tags and Categories (colour dots), History, Your Data, Keyboard Shortcuts
 │   ├── TaskStore.swift           All data changes (tasks, tags, history) with undo; parsing #tags and !; loading, unreadable-file backup, saving
 │   ├── Backup.swift              The versioned export file: encoding, checked decoding, error messages
 │   ├── BackupPanels.swift        File ▸ Export… and Import…: save and open panels, Merge or Replace question, alerts
@@ -29,17 +30,18 @@
 │   ├── ActivityEvent.swift       A logged action, the per-day counts behind the chart, today/this-week counts
 │   └── Assets.xcassets/          App icon at every Mac size
 ├── Tests/
-│   ├── TaskStoreTests.swift      38 unit tests for the store
+│   ├── TaskStoreTests.swift      39 unit tests for the store
 │   ├── ArchiveTests.swift        12 tests: archive, restore, Archive Done, touched dates, the 30-day rule, search, the add field's offer
 │   ├── TagFilterTests.swift      8 tests: the #word being typed, ranking by use, matching, accepting, filtering
 │   ├── BackupTests.swift         11 tests: export/import round trip incl. Activity data and archived tasks, merge dedupe, undo, file format, errors
 │   ├── ImprovementsTests.swift   16 tests: repeating, snoozing, notes and search, export of the new fields, Delete All, the brief, Plan my day, reminders
+│   ├── CategoriesTests.swift     13 tests: starter categories and folds, one per task, colours, rename and history, export, the balance
 │   ├── KeyboardControlTests.swift 16 tests: arrow keys, selection after changes, Space/⌫/priority with undo, VoiceOver text
 │   └── Fixtures/SectionsVersion/ Tasks.json, Sections.json and Activity.json as the sections version saved them, for the upgrade tests
 ├── tools/
 │   ├── MakeIcon.swift            Draws the 1024 px app icon
 │   ├── install.sh                Builds a Release copy and installs it in /Applications
-│   └── screenshots.sh            Retakes the three README screenshots on sample data
+│   └── screenshots.sh            Retakes the three README screenshots on sample data (with categories and old starter tags)
 └── docs/
     ├── INSTRUCTIONS.md           Set up, run, use
     ├── SYSTEM-DESIGN.md          Architecture, flows, data, decisions, tests, limits

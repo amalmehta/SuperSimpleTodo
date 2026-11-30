@@ -82,8 +82,8 @@ final class BackupTests: XCTestCase {
         target.importBackup(try Backup.decode(source.backup().encoded()), mode: .merge)
         XCTAssertEqual(target.tasks, source.tasks)
         XCTAssertEqual(target.events, source.events)
-        // Merging keeps the new store's starter tags first.
-        XCTAssertEqual(target.tags, (TaskStore.starterTags + source.tags).uniqued())
+        // Merging keeps the new store's starter categories and tags first.
+        XCTAssertEqual(target.tags, (Categories.starter.map(\.name) + ["Daily"] + source.tags).uniqued())
     }
 
     func testExportingTwiceGivesTheSameFile() throws {
@@ -118,11 +118,11 @@ final class BackupTests: XCTestCase {
 
     func testMergeMatchesTagsIgnoringCase() throws {
         let target = makeStore("target")
-        let task = TaskItem(title: "Stretch", tags: ["fitness", "Garden"])
-        let backup = Backup(exportedAt: Date(), tags: ["fitness", "Garden"], tasks: [task], activity: [])
+        let task = TaskItem(title: "Stretch", tags: ["daily", "Garden"])
+        let backup = Backup(exportedAt: Date(), tags: ["daily", "Garden"], tasks: [task], activity: [])
         target.importBackup(backup, mode: .merge)
-        XCTAssertEqual(target.tasks[0].tags, ["Fitness", "Garden"])
-        XCTAssertEqual(target.tags, TaskStore.starterTags + ["Garden"])
+        XCTAssertEqual(target.tasks[0].tags, ["Daily", "Garden"])
+        XCTAssertEqual(target.tags, Categories.starter.map(\.name) + ["Daily", "Garden"])
     }
 
     func testImportIsOneUndoStep() throws {
@@ -152,7 +152,7 @@ final class BackupTests: XCTestCase {
         store.add("Run @2030-01-02 #fitness")
         let data = try store.backup(exportedAt: Date(timeIntervalSince1970: 0)).encoded()
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(Set(json.keys), ["format", "version", "exportedAt", "tags", "tasks", "activity"])
+        XCTAssertEqual(Set(json.keys), ["format", "version", "exportedAt", "tags", "tasks", "activity", "categories"])
         XCTAssertEqual(json["format"] as? String, "super-simple-todo")
         XCTAssertEqual(json["version"] as? Int, 1)
         XCTAssertEqual(json["exportedAt"] as? String, "1970-01-01T00:00:00.000Z")
