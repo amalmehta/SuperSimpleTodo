@@ -22,7 +22,7 @@ struct ActivityView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Activity").font(.headline)
+                Text("Activity").font(.system(size: 24, weight: .regular, design: .serif))
                 Spacer()
                 Picker("Range", selection: $days) {
                     Text("7 days").tag(7)

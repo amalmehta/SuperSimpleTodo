@@ -68,6 +68,9 @@ enum ShortcutGuide {
         ("#", "Suggest tags in the add field (↑ ↓ to pick, Tab or Return to add)"),
         ("Esc", "Stop renaming, close suggestions, clear the tag filter, or leave the archive"),
         ("⇧⌘⌫", "Archive done tasks"),
+        ("⌘F", "Search the list (Esc clears)"),
+        ("⇧⌘P", "Plan my day with Claude"),
+        ("⌃⌥Space", "Quick Add from any app"),
         ("⌥⌘1 / ⌥⌘2 / ⌥⌘3", "Tasks / Calendar / Activity tab"),
         ("⌘,", "Settings"),
     ]

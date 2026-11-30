@@ -10,6 +10,12 @@ enum Theme {
     /// Hairline around cards.
     static let cardStroke = Color.dynamic(light: 0xECE6DC, dark: 0x3A3734)
     static let cardRadius: CGFloat = 10
+    /// Rules between rows and under fields.
+    static let hairline = Color.dynamic(light: 0xE8E1D6, dark: 0x34312E)
+    /// The one accent: a muted blue (links, selection, Medium priority, focus).
+    static let accent = Color.dynamic(light: 0x3F6E96, dark: 0x8AB4D8)
+    /// Used sparingly: High priority and Overdue.
+    static let terracotta = Color.dynamic(light: 0xB85C3C, dark: 0xE08A68)
 }
 
 extension Color {

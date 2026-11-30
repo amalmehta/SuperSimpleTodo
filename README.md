@@ -2,24 +2,24 @@
 
 # Super Simple Todo
 
-A friendly, very simple Mac checklist: one list, priorities shown by color, optional #tags and deadlines, a calendar, and a chart of what you got done.
+A calm, very simple Mac checklist: one list, a morning "needs you today" brief, deadline reminders, repeating and snoozed tasks, a calendar, and a chart of what you got done.
 
 <br clear="left">
 
 <p>
-  <img src="docs/images/tasks.png" width="270" alt="Tasks tab: a greeting with a progress ring, then task cards with colored priority circles, deadline labels and tags">
+  <img src="docs/images/tasks.png" width="270" alt="Tasks tab: a serif date heading, a Needs you today brief, then hairline rows with thin priority bars, deadline labels, tags and a folded note">
   <img src="docs/images/calendar.png" width="270" alt="Calendar tab: a month grid with dots on days that have deadlines, and the selected day's tasks below">
   <img src="docs/images/activity.png" width="270" alt="Activity tab: actions per day as stacked bars, with a timeline below">
 </p>
 
-Type `Run 5k #fitness !! @fri` → a Medium-priority task tagged Fitness, due Friday. Paste a link into a task and it shows underneath as the next step; tasks without one offer **Ask Claude how to start**. Type `#` to pick a tag, click a tag to filter (Esc clears it), double-click to rename, ⌘Z to undo. Right-click ▸ **Archive** parks a task that isn't for now; **Archived** at the bottom brings it back, and so does typing its name again.
+Type `Run 5k #fitness !! @fri` → a Medium-priority task tagged Fitness, due Friday. `@daily` makes it repeat. Each morning a brief shows what's overdue, due today or High priority, and **Plan my day** hands that list to Claude (you press send). Reminders, ⌘F search, notes, Snooze, a menu bar panel and ⌃⌥Space Quick Add are in [the guide](docs/INSTRUCTIONS.md). Paste a link into a task and it shows underneath as the next step; tasks without one offer **Ask Claude how to start**. Type `#` to pick a tag, click a tag to filter (Esc clears it), double-click to rename, ⌘Z to undo. Right-click ▸ **Archive** parks a task that isn't for now; **Archived** at the bottom brings it back, and so does typing its name again.
 
-| Circle | Priority | Type at the end |
+| Bar at the left | Priority | Type |
 |---|---|---|
-| 🔴 Red | High | `!!!` |
-| 🟠 Orange | Medium | `!!` |
-| 🔵 Blue | Low | `!` |
-| ⚪ Grey | None | — |
+| Terracotta | High | `!!!` |
+| Blue | Medium | `!!` |
+| Pale blue | Low | `!` |
+| None | None | — |
 
 ```mermaid
 flowchart LR
@@ -28,6 +28,9 @@ flowchart LR
     Store --> Tasks & Calendar & Activity
     Tasks --> Archive["Archive (⇧⌘A)"] --> Store
     Store --> Files[("Tasks.json · Tags.json · Activity.json")]
+    Menu["Menu bar · ⌃⌥Space"] --> Store
+    Store --> Brief["Needs you today"] --> Claude["Plan my day (Claude, on click)"]
+    Store --> Notify["Deadline reminders (macOS)"]
 ```
 
 **Docs**

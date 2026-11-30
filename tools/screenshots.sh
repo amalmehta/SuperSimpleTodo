@@ -36,7 +36,12 @@ for i, (t, p, done, tags, days) in enumerate(rows):
     if days is not None: task["deadline"] = due(days)
     links = {"Book flights": "https://www.google.com/travel/flights", "Review chapter 4 notes": "https://developer.apple.com/documentation/swiftui"}
     if t in links: task["link"] = links[t]
+    if t == "Water the plants": task["repeat"] = "daily"; task["deadline"] = due(0)
+    if t == "Book flights": task["notes"] = "Lisbon, mid-March. Window seat; check the student fare first."
     tasks.append(task)
+tasks.append({"id": str(uuid.uuid4()).upper(), "title": "Renew passport", "priority": 1, "isDone": False, "tags": [],
+              "createdAt": iso(now - dt.timedelta(days=3)), "archivedAt": iso(now - dt.timedelta(days=1)),
+              "snoozedUntil": due(14)})
 json.dump(tasks, open(f"{d}/Tasks.json", "w"), indent=1)
 json.dump(["Daily", "Fitness", "Work", "Study"], open(f"{d}/Tags.json", "w"))
 names = [("Run 5k", ["Fitness"]), ("Email Sam", ["Work"]), ("Groceries", ["Daily"]), ("Flashcards", ["Study"]),

@@ -36,8 +36,8 @@ struct StaleNudge: View {
         .font(.callout)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(Color.orange.opacity(0.25)))
+        .background(Theme.terracotta.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(Theme.terracotta.opacity(0.25)))
         .help(tasks.map(\.title).joined(separator: "\n")
               + "\n\nNot added to, edited or ticked for \(StaleTasks.days) days. Archived tasks keep everything and come back with Restore.")
         .accessibilityElement(children: .contain)
@@ -47,7 +47,7 @@ struct StaleNudge: View {
 private struct NudgeLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6) {
-            configuration.icon.foregroundStyle(.orange)
+            configuration.icon.foregroundStyle(Theme.terracotta)
             configuration.title
         }
     }
@@ -60,6 +60,9 @@ struct ArchiveRow: View {
     let onRestore: () -> Void
 
     private var archivedText: String {
+        if let back = task.snoozedUntil {
+            return "Snoozed · back \(back.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))"
+        }
         let when = task.archivedAt.map { $0.formatted(.relative(presentation: .named)) } ?? ""
         return task.isDone ? "Done · archived \(when)" : "Archived \(when)"
     }
@@ -68,7 +71,7 @@ struct ArchiveRow: View {
         HStack(alignment: .firstTextBaseline) {
             Button(action: onRestore) {
                 Image(systemName: "arrow.uturn.backward.circle")
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.accent)
                     .imageScale(.large)
             }
             .buttonStyle(.plain)
@@ -88,8 +91,9 @@ struct ArchiveRow: View {
                 TagChips(tags: task.tags)
             }
         }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 4)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(task.title)
         .accessibilityValue([archivedText, task.tags.isEmpty ? nil : "Tags: \(task.tags.joined(separator: ", "))"]
@@ -127,7 +131,7 @@ struct RestoreSuggestions: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
-                    .background(index == highlighted ? Color.accentColor.opacity(0.18) : .clear,
+                    .background(index == highlighted ? Theme.accent.opacity(0.18) : .clear,
                                 in: RoundedRectangle(cornerRadius: 5))
                 }
                 .buttonStyle(.plain)

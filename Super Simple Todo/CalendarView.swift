@@ -35,7 +35,7 @@ struct CalendarView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text(month, format: .dateTime.month(.wide).year())
-                .font(.title2.weight(.semibold))
+                .font(.system(size: 24, weight: .regular, design: .serif))
             Spacer()
             Button("Today") {
                 withAnimation(reduceMotion ? nil : .snappy) {
@@ -73,7 +73,7 @@ struct CalendarView: View {
         let finished = store.completions(on: selectedDay)
         return List {
             Text(selectedDay.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                .font(.headline)
+                .font(.system(.headline, design: .serif))
                 .listRowSeparator(.hidden)
             if due.isEmpty && finished.isEmpty {
                 Text(calendar.isDateInToday(selectedDay) ? "Nothing due today. Type @today on a task to plan it here."
@@ -89,13 +89,7 @@ struct CalendarView: View {
                         withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2)) { store.toggle(task.id) }
                     })
                     .listRowSeparator(.hidden)
-                    .listRowBackground(
-                        RoundedRectangle(cornerRadius: Theme.cardRadius)
-                            .fill(Theme.card)
-                            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(Theme.cardStroke))
-                            .padding(.vertical, 3)
-                            .padding(.horizontal, 12)
-                    )
+                    .listRowBackground(Color.clear)
                 }
             }
             if !finished.isEmpty {
@@ -182,11 +176,11 @@ private struct DayCell: View {
             Text(day, format: .dateTime.day())
                 .font(.callout.weight(isToday ? .bold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(isSelected ? Color.white : isToday ? Color.accentColor : Color.primary)
+                .foregroundStyle(isSelected ? Theme.background : isToday ? Theme.accent : Color.primary)
                 .frame(width: 26, height: 26)
                 .background {
-                    if isSelected { Circle().fill(Color.accentColor) }
-                    else if isToday { Circle().stroke(Color.accentColor.opacity(0.5)) }
+                    if isSelected { Circle().fill(Theme.accent) }
+                    else if isToday { Circle().stroke(Theme.accent.opacity(0.5)) }
                 }
             HStack(spacing: 2) {
                 ForEach(Array(due.prefix(3).enumerated()), id: \.offset) { _, task in

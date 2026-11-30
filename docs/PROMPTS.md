@@ -23,3 +23,25 @@ The prompts given in each session, word for word and in order, each with a line 
 3. Answers in the question widget (round 2): "A quiet nudge I accept"; "No edits for 30 days"; "Mixed, open ones first".
 
    Set the untouched-task bar, the 30-day definition with a saved last-edit date, and the archive's order.
+
+## 2026-11-30 — Ten improvements, compared with Claude Duet
+
+1. > super_simple_todo: update this existing project. It's already built, so change what's here rather than starting it again.
+   >
+   > What I want changed, in my words:
+   > find 10 things to improve further. compare to claude duet capacilities (search online), if you dont know
+   >
+   > How to go about it:
+   > - Read super_simple_todo.md and follow its META-INSTRUCTIONS, then the README and docs, and work the way the project already does.
+   > - Edit what's here in place. Before rewriting a file wholesale or deleting anything, show me what would change and wait for my yes.
+   > - Keep the README and docs in step with what changes, and add a CHANGELOG line if the project keeps one.
+
+   Led to reading Anthropic's Claude Duet announcement (it reaches out first, sends a morning brief, shows what needs you, follows up), checking the code for what was missing, and ten proposals in the question widget.
+
+2. Answers in the question widget (round 1): all four "reach out" ideas (Morning brief, Deadline notifications, Snooze until a date, Plan my day with Claude); all four capture ideas (Menu bar quick add, Search the list, Repeating tasks, Notes on a task); both spec gaps (Opening animation, Privacy in Settings) plus "also revamp on the ui/ux"; "Everything I ticked now".
+
+   Set the scope: all ten, in one pass, plus a UI revamp. Three revamp mockups followed.
+
+3. Answers in the question widget (round 2): "B · Editorial list"; the current UI is "Too colourful", "Too dense" and has a "Generic look"; the must-have is "Deadline notifications".
+
+   Led to the editorial revamp and the ten features, notifications first; 16 new tests (101 in all), a run on sample data, and these docs.

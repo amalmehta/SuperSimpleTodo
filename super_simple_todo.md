@@ -476,9 +476,31 @@ Decided without asking (2026-11-14, archive):
 - Archiving isn't an Activity event (keeps the chart's five colours); restoring a finished task logs Unticked.
 - Not Now remembers which untouched tasks were showing; the bar returns only when another task goes stale.
 - Export keeps format version 1: archivedAt and touchedAt are optional fields, so older files import and older builds ignore them.
-- Deferred: snoozing to a date ("archive until March"), auto-archiving, trimming old finished tasks from the archive, and a setting for the 30-day threshold.
+- Deferred: snoozing to a date ("archive until March"), auto-archiving, trimming old finished tasks from the archive, and a setting for the 30-day threshold. (Snoozing was built on 2026-11-30.)
+
+Asked and answered (2026-11-30, ten improvements compared with Claude Duet):
+- Request: "find 10 things to improve further. compare to claude duet capacilities (search online)". Claude Duet (Anthropic, research preview, 21 Oct 2026) reaches out first, sends a morning brief, has a Tasks view showing what needs you, and follows up on things that went quiet (sources: claude.com/blog/claude-duet; 9to5mac.com, 21 Oct 2026).
+- Chosen, all ten: morning brief, deadline notifications, snooze until a date, Plan my day with Claude, menu bar quick add, search the list (⌘F), repeating tasks, notes on a task, opening animation, privacy in Settings. Built in one pass ("Everything I ticked now").
+- Also: "revamp on the ui/ux". Direction B, "Editorial list" (serif date heading, hairline rows instead of cards, priority as a thin bar, colour only where it means something), because the current look is too colourful, too dense and generic.
+- The must-have if only one could ship: deadline notifications. Built first.
+
+Decided without asking (2026-11-30):
+- Morning brief: a quiet block under the heading that shows on the first open each day until × (remembered per day). "Needs you" = open tasks on the list that are overdue, due today, or High priority. With none, no brief. "Show just these" filters the list to them (Esc clears). Fixed rules, no AI.
+- Deadline notifications: off until turned on in Settings, which is when macOS asks for permission. One notification a day at a set time (default 9:00), only on days with something due or overdue, for the next 7 days, rescheduled after every change. Built from the tasks on this Mac. Limits: nothing is scheduled beyond 7 days if the app isn't opened, and a repeating task's later dates aren't counted ahead of time.
+- Snooze: right-click ▸ Snooze ▸ Tomorrow / Next Week (next Monday) / Next Month (the 1st) / Pick a Date…. A snoozed task is archived with a `snoozedUntil` day, and comes back open on that day (checked at launch, when the app becomes active and every minute), with `touchedAt` set. The return is not an undo step. The archive row says "Back Mon 7 Dec".
+- Repeating: type `@daily`, `@weekdays`, `@weekly` or `@monthly`, or right-click ▸ Repeat. Ticking a repeating task logs Completed and puts it straight back, open, with its next deadline (one interval after the deadline, moved forward until it's today or later; without a deadline, counted from today). Adding one with no deadline makes it due today.
+- Notes: right-click ▸ Add Note… (a sheet). A note shows as one grey line under the title, and clicking it opens the full note. Notes are searchable on the list but aren't sent to Claude.
+- Search (⌘F): a field above the list that narrows it with the archive's word-start rule (title, tags, notes). Esc clears it.
+- Plan my day: a button in the brief and Tasks ▸ Plan My Day with Claude (⇧⌘P). It opens a new Claude chat (app, else browser) with up to 15 open tasks (needs-you first): titles, priority, deadlines and tags, no notes. Nothing is sent until you press send.
+- Menu bar: an icon (on by default, Settings to hide) opening a small panel with an add field and the needs-you tasks, tickable. ⌃⌥Space from any app opens a floating Quick Add panel (a Carbon hot key, so no Accessibility permission). Return adds it, Esc closes.
+- Opening animation: the icon springs in and the window's content eases up in about 0.7 s, once per launch, never blocking input; a plain fade with Reduce Motion.
+- Privacy: Settings ▸ Your Data says what's stored, where, and what can leave the Mac (only what you send from Claude yourself), with Show in Finder, Export… and Delete All Data… (confirmed; ⌘Z in the main window brings it back until quit).
+- Look: New York (the system serif) for headings, since Newsreader isn't installed or bundled; a muted blue accent and terracotta only for High priority and Overdue. Priority shows as a 3 pt bar at the row's left (terracotta High, blue Medium, pale blue Low) with a hover label; the colour key line is gone. The progress ring and greeting icons are gone; the subline reads "Good morning · 2 of 9 done".
+- Export stays at format version 1: `repeat`, `snoozedUntil` and `notes` are optional, so older files import and older builds ignore them.
 
 CHANGELOG:
+
+- 2026-11-30 — ten improvements compared with Claude Duet: a "Needs you today" brief (Show just these), deadline notifications (opt-in, daily digest), Plan my day with Claude (⇧⌘P), repeating tasks (@daily/@weekdays/@weekly/@monthly), Snooze until a date, notes, ⌘F search, a menu bar panel and ⌃⌥Space Quick Add, an opening animation, and Settings ▸ Your Data (Show in Finder, Export, Delete All); editorial revamp (serif date heading, hairline rows, priority bars, one blue accent and terracotta); -Appearance launch option; threat model in SYSTEM-DESIGN; 101 unit tests
 
 - 2026-11-14 — archive: right-click ▸ Archive or ⌃⌘A parks tasks; Clear Done became Archive Done; a bar offers to archive tasks untouched for 30+ days; "Archived N" opens a searchable archive (Return restores, open); typing a matching task offers to bring it back; archivedAt/touchedAt saved and exported (format version 1 kept); docs/PROMPTS.md started; 85 unit tests
 - 2026-10-21 — "#" in the add field suggests tags (most used first, narrowed as you type, Tab or Return to accept, Esc to close); the tag filter shows as a removable token and Esc clears it; filter and autocomplete logic in TagFilter.swift; 62 unit tests

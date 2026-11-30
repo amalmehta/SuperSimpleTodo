@@ -32,6 +32,13 @@ flowchart LR
     SV -->|hideDoneTasks| UD[(UserDefaults)]
     AV -->|activityDays| UD
     UD -->|"@AppStorage"| TV
+    AD[AppDelegate<br/>QuickAdd.swift] -->|owns| TS
+    AD -->|"wakeSnoozed (launch, each minute, on activate)"| TS
+    AD -->|"Reminders.reschedule (after changes, hourly)"| UN[(macOS notifications)]
+    AD -->|"⌃⌥Space"| QA[QuickAddPanel] -->|add| TS
+    MB[MenuBarPanel] -->|add / toggle| TS
+    TV -->|"Brief.needsYou / planPrompt"| BR[Brief.swift]
+    TV -->|"Plan my day / Ask Claude (opened only on click)"| CL[(Claude app or claude.ai)]
 ```
 
 ## Components
@@ -45,13 +52,17 @@ flowchart LR
 | `StaleNudge`, `ArchiveRow`, `RestoreSuggestions` | `Super Simple Todo/ArchiveViews.swift` | The "N untouched for 30+ days" bar with Not Now and Archive Them; an archived task's card (↺ restore button, title, "Archived 2 weeks ago" or "Done · archived …", tags); and the "In your archive" list under the add field. |
 | `TagFilter`, `TagAutocomplete` | `Super Simple Todo/TagFilter.swift` | The list's tag filter (toggle, clear, forget a deleted tag, apply with Hide done) and the add field's autocomplete: finding the `#word` being typed, counting each tag's uses, ranking (most used first, then tag order), matching (name starts first, then a later word) and replacing the `#word` with the chosen tag. No SwiftUI, so it is unit-tested directly. |
 | `CalendarView`, `MonthGrid`, `DayCell` | `Super Simple Todo/CalendarView.swift` | Month header with Today and ‹ › (or a sideways swipe). A 7-column grid starting on the system's first weekday; each day shows up to three dots in the due tasks' priority colors (grey when done) and a green check if something was finished. Clicking a day lists its due tasks (tickable) and its completions from the activity log. |
-| `Theme` | `Super Simple Todo/Theme.swift` | The warm background, card and hairline colors, each with its own light and dark shade. |
+| `Theme` | `Super Simple Todo/Theme.swift` | The warm background, hairline, the one muted blue accent and the terracotta (High priority, Overdue), each with its own light and dark shade. |
+| `EditorialHeader`, `MorningBrief`, `SearchField`, `PriorityBar`, `RowBackground`, `NoteEditor`, `OpeningAnimation` | `Super Simple Todo/ContentView.swift` | The serif date heading with "Good morning · 2 of 9 done" and a search button; the "Needs you today" brief (Show just these, Plan my day, ×); the ⌘F field; the thin priority bar at a row's left; the row's selection wash; the note sheet; the once-per-launch reveal. |
+| `Brief` | `Super Simple Todo/Brief.swift` | What needs you today (overdue, due today, High), its one-line summary, and the Plan my day message. No SwiftUI, so it is unit-tested directly. |
+| `Reminders` | `Super Simple Todo/Reminders.swift` | Deadline notifications: what each day's says (`digest`), when they fire (`fireDates`), asking permission, and replacing the scheduled ones (`UNUserNotificationCenter`). |
+| `AppDelegate`, `Prefs`, `GlobalHotKey`, `QuickAddPanel`, `QuickAddView`, `MenuBarPanel` | `Super Simple Todo/QuickAdd.swift` | Owns the store and the jobs that run with the window closed: waking snoozed tasks, rescheduling reminders, the ⌃⌥Space hot key (Carbon `RegisterEventHotKey`, no Accessibility permission) and its floating panel, and the menu bar panel. `Prefs` names every preference key. |
 | `ActivityView`, `EventRow`, `EventEditor`, `ActivityLegend` | `Super Simple Todo/ActivityView.swift` | A "Completed today · this week" line, a stacked bar chart of actions per day (7, 14 or 30 days), a legend, a hover tooltip per day, and a selectable timeline of every action, newest first, under plain day-header rows. ⌫ deletes selected entries; right-click or double-click opens `EventEditor` (task title, action, new priority, date and time, tags). |
 | `SettingsView` | `Super Simple Todo/SettingsView.swift` | All preferences in one place: **Hide done tasks**, the **Tags** list (add, rename, delete, drag to reorder) and **History** (entry count, Clear History… with a confirmation). |
 | `TaskStore` | `Super Simple Todo/TaskStore.swift` | The only place tasks, tags and history change. Every change runs through `change(_:_:)`, which snapshots the state, applies the change, registers an undo step and saves. It also parses `#tag` and `!` markers, sorts and filters, and records one event per action. |
 | `Backup`, `BackupError`, `ImportMode`, `ImportSummary` | `Super Simple Todo/Backup.swift` | The export file: its format name and version, encoding (dates with milliseconds) and checked decoding, which refuses invalid JSON, other JSON, files from a newer version and damaged files with a message naming the problem (e.g. "tasks[0].title is missing."). No AppKit, so it is unit-tested directly. |
 | `BackupPanels` | `Super Simple Todo/BackupPanels.swift` | File ▸ Export… (an `NSSavePanel`, default name "Super Simple Todo <date>.json") and File ▸ Import… (an `NSOpenPanel` for JSON, then a Merge / Replace / Cancel alert, then a summary of what was added and skipped). Errors appear as alerts and import nothing. |
-| `TaskItem`, `Priority` | `Super Simple Todo/TaskItem.swift` | One task (id, title, done flag, priority, tags, deadline, link, created date, `archivedAt` and `touchedAt`) and the four priority levels. Files from the sections version are upgraded by `TaskStore` (see **Upgrading from sections**). |
+| `TaskItem`, `Priority`, `Repeat` | `Super Simple Todo/TaskItem.swift` | One task (id, title, done flag, priority, tags, deadline, link, created date, `archivedAt`, `touchedAt`, `repeat`, `snoozedUntil` and `notes`), the four priority levels, and the repeat rules with their next-day arithmetic. Files from the sections version are upgraded by `TaskStore` (see **Upgrading from sections**). |
 | App icon | `Super Simple Todo/Assets.xcassets/AppIcon.appiconset`, drawn by `tools/MakeIcon.swift` | A white checklist tile with a ticked red task, then orange and blue ones, echoing the priority colors. The script draws the 1024 px master with Core Graphics; the 16–512 pt sizes are scaled from it with `sips`. |
 | `ActivityEvent`, `dailyCounts`, `completedCounts` | `Super Simple Todo/ActivityEvent.swift` | One logged action (date, kind, task title, optional detail, tags at the time; all editable except the id), the per-day counts the chart draws, and the today and this-week completion counts. |
 | Scripts | `tools/install.sh`, `tools/screenshots.sh` | `install.sh` builds a Release copy and puts it in /Applications. `screenshots.sh` retakes the README images from a separate test copy (its own app ID) running on generated sample data. |
@@ -93,23 +104,51 @@ flowchart LR
 
 ## Look and feel
 
-- **Warm and soft:** a faint warm background (warm near-black in dark mode), white rounded cards with a hairline border, and a rounded add field with a plus icon. Selected cards take a light accent tint.
-- **Friendly words:** a greeting by time of day ("Good morning", up to "Hello, night owl"), a progress line ("2 of 8 done. Nice going."), and kind empty states.
-- **Motion:** the tick circle springs into a check, rows ease into place, the progress ring animates, and a small "All done" message appears briefly when the last task is ticked. With Reduce Motion turned on in System Settings, these changes happen without animation.
-- **Priority colors stay as they were;** the warm accents (sun icon, empty-state symbols) use orange sparingly.
+Revamped on 2026-11-30 to the "Editorial list" direction (mockup B), because the card look was too colourful, too dense and generic.
+- **Editorial:** today's date as a serif heading (New York, the system serif; Newsreader would need bundling), a quiet line under it ("Good morning · 2 of 9 done"), hairline rows instead of cards, an underlined add field, and tags as plain grey words.
+- **Colour only where it means something:** one muted blue accent (links, selection, focus, Medium priority) and terracotta for High priority and Overdue. The tick circle is grey; done is a blue check. The colour key line and the progress ring are gone.
+- **Motion:** a once-per-launch reveal (the icon springs in, then the content eases up; about 0.7 s, clicks and typing work throughout), the tick circle springs into a check, rows ease into place, and "All done" appears briefly when the last task is ticked. With Reduce Motion on, the reveal is a plain fade and the rest happen without animation.
 
 ## Priorities and colors
 
-| Circle color | Priority | How to set it |
+| Bar at the row's left | Priority | How to set it |
 |---|---|---|
-| Red | High | End a new task with ` !!!`, or right-click ▸ Priority ▸ High |
-| Orange | Medium | ` !!` or right-click |
-| Blue | Low | ` !` or right-click |
-| Grey | None | The default; right-click ▸ Priority ▸ None |
+| Terracotta | High | End a new task with ` !!!`, or right-click ▸ Priority ▸ High |
+| Blue | Medium | ` !!` or right-click |
+| Pale blue | Low | ` !` or right-click |
+| None | None | The default; right-click ▸ Priority ▸ None |
 
-The exclamation marks must be a separate word, so "Wow!" stays a plain task. Typing only markers (e.g. "!!!") keeps the text as the title. The list puts open tasks first and done ones at the bottom. Within each group it sorts High → None, then by the order tasks were added. The key under the input field spells out the colors, and hovering a circle names its priority. VoiceOver reads the priority too, so color is never the only cue.
+The exclamation marks must be a separate word, so "Wow!" stays a plain task. Typing only markers (e.g. "!!!") keeps the text as the title. The list puts open tasks first and done ones at the bottom. Within each group it sorts High → None, then by the order tasks were added. Hovering the bar names its priority, and the add field's tooltip spells out the colours. VoiceOver reads the priority too, so color is never the only cue.
 
 The Activity chart uses a separate, validated palette, one color per action: Added (blue), Completed (orange), Deleted (aqua), Unticked (yellow), Priority changed (pink). It was checked for color-blind separation in light and dark mode. Each color has its own light and dark shade. Its own legend and the text timeline carry the labels, because three of the light-mode colors are low-contrast against the background.
+
+## Needs you today, reminders and Plan my day
+
+These follow Claude Duet's ideas (it comes to you first, sends a morning brief, and shows what needs you), but by fixed rules on this Mac, with no AI and no network.
+- **Needs you, defined:** open tasks on the list that are overdue, due today, or High priority, in that order (`Brief.needsYou`).
+- **The brief:** a quiet block under the heading on the first open each day. **Show just these** narrows the list to those tasks (Esc or Show everything clears it). × hides it until tomorrow (`briefClosedDay`). With nothing needing you, there's no brief.
+- **Reminders:** off until Settings ▸ Reminders is turned on, which is when macOS asks for permission. One notification a day at the chosen time (default 9:00), only on days with something due or overdue, e.g. "2 due today · 1 overdue" / "Pay rent, Run 5k and 1 more". The next 7 days are rescheduled 0.5 s after any change, when settings change, and hourly.
+- **Plan my day:** the brief's button or ⇧⌘P opens a new Claude chat (the app, else claude.ai) with up to 15 open tasks, needs-you first, each with priority, deadline and tags, and a request for an order and a first step. Notes are left out. Nothing is sent until you press send.
+
+## Repeating, snoozing, notes and search
+
+- **Repeating:** `@daily`, `@weekdays`, `@weekly`, `@monthly` or right-click ▸ Repeat. A repeating task always has a day (today if none was given). Ticking it logs **Completed** and puts it straight back, open, due one step after its old day, moved forward until it's today or later (`Repeat.nextDeadline`). ⌘Z puts the old day back.
+- **Snoozing:** right-click ▸ Snooze ▸ Tomorrow / Next Week (next Monday) / Next Month (the 1st) / Pick a Date…. The task is archived with `snoozedUntil`. `wakeSnoozed` brings it back open (with `touchedAt` set) on that day: at launch, every minute, and when the app becomes active. Waking isn't an undo step and isn't logged. Restoring or archiving by hand clears the date.
+- **Notes:** right-click ▸ Add Note… opens a sheet. The note shows as one grey line under the title, and a click opens the rest. Blank removes it.
+- **Search (⌘F):** a field above the list that narrows it by the archive's word-start rule over title, tags and notes. Esc clears it, then the focus, then the tag filter.
+
+## Menu bar and Quick Add
+
+- **Menu bar:** a checklist icon (Settings can hide it) opens a panel with an add field and the needs-you tasks, which you can tick there.
+- **Quick Add (⌃⌥Space):** a floating, non-activating panel over whatever app is in front. Return adds the task (same `#`, `!`, `@` rules) and closes it; Esc or clicking away closes it. It uses Carbon's `RegisterEventHotKey`, so it needs no Accessibility permission. If another app already owns the shortcut, registration fails quietly (logged).
+
+## Privacy and threat model
+
+- **What's stored:** tasks (with notes), tags and history in three JSON files in `~/Library/Application Support/Super Simple Todo/`, readable by your user account only (normal file permissions). Preferences in UserDefaults. Nothing is encrypted at rest beyond FileVault; notes may hold personal detail, so Settings says where they live.
+- **What leaves the Mac:** nothing, unless you click Ask Claude or Plan my day, which open Claude with task titles, priorities, deadlines and tags in the message box (never notes). You choose whether to send. Notifications are scheduled with macOS on this Mac.
+- **Who could read or change it:** anything running as your user can read the files; that is the same trust as any local app. Import treats the file as untrusted: it is validated before anything changes. The hot key can only open the add panel; it can't read anything.
+- **Export and delete:** Settings ▸ Your Data has Show in Finder, Export… and Delete All Data… (confirmed; ⌘Z brings it back until quit).
+- **Permissions asked:** notifications, only when you turn reminders on. No network, contacts, calendar or Accessibility access.
 
 ## Main flows
 
@@ -176,12 +215,13 @@ File ▸ Export… writes one pretty-printed UTF-8 JSON object with sorted keys:
 | `version` | The format version, a whole number. This build writes and reads `1` (`Backup.currentVersion`). A higher number is refused as "exported by a newer version", before the rest of the file is read, so a future format can change anything else. |
 | `exportedAt` | When the file was written. Informational; import ignores it. |
 | `tags` | Known tag names in display order, the same as `Tags.json`. |
-| `tasks` | Tasks in the order added, archived ones included, each as in `Tasks.json`: `id` (UUID), `title`, `isDone`, `priority` (0 none, 1 low, 2 medium, 3 high), `tags`, `deadline` (a plain `yyyy-MM-dd` day, omitted when unset), `link` (omitted when unset), `createdAt`, `archivedAt` (when it was archived; omitted while it's on the list) and `touchedAt` (its last edit, tick or restore; omitted if never). IDs must be unique. |
+| `tasks` | Tasks in the order added, archived ones included, each as in `Tasks.json`: `id` (UUID), `title`, `isDone`, `priority` (0 none, 1 low, 2 medium, 3 high), `tags`, `deadline` (a plain `yyyy-MM-dd` day, omitted when unset), `link` (omitted when unset), `createdAt`, `archivedAt` (when it was archived; omitted while it's on the list) `touchedAt` (its last edit, tick or restore; omitted if never), `repeat` (`daily`, `weekdays`, `weekly` or `monthly`; omitted for one-off tasks), `snoozedUntil` (a plain `yyyy-MM-dd` day while snoozed) and `notes` (omitted when empty). IDs must be unique. |
 | `activity` | The Activity tab's history, as in `Activity.json`: `id`, `date`, `kind` (`added`, `completed`, `deleted`, `uncompleted`, `priorityChanged`), `taskTitle`, `detail` (the new priority's name, for `priorityChanged`) and `tags` at the time. IDs must be unique. |
 
 - **Completion timestamps** are the `date` of `completed` entries in `activity`; a task itself only stores `isDone`. This is what the Activity chart, the "Completed today · this week" line and the calendar's finished list are drawn from.
 - **Dates** are ISO 8601 in UTC with milliseconds. Import also accepts them without milliseconds, so a hand-written file works. The app's own files keep dates to the second, so an export of a relaunched app round-trips exactly.
 - **Damaged files** (invalid JSON, a missing or non-numeric `version`, a missing or wrongly typed field, an unknown `kind` or `priority`, a bad date, a repeated ID) are refused with an alert naming the first problem, such as "tasks[0].title is missing." Nothing is imported.
+- **Repeat, snooze and note fields (added 2026-11-30) kept version 1** for the same reason: they're optional. In an older build a snoozed task looks archived for good and a repeating task looks one-off.
 - **Archive fields (added 2026-11-14) kept version 1:** `archivedAt` and `touchedAt` are optional and omitted when unset, so files without them still import, and an older build reading a newer file simply ignores them. The cost: in an older build, archived tasks would show up on the list. Raising the version would have made older builds refuse the file outright, which seemed worse.
 - **Changing the format:** raise `Backup.currentVersion`, keep reading every older version (convert it on import), and note the change here.
 
@@ -218,7 +258,7 @@ File ▸ Export… writes one pretty-printed UTF-8 JSON object with sorted keys:
 
 ## Testing
 
-85 XCTest unit tests in all. `Tests/TaskStoreTests.swift` has 38:
+101 XCTest unit tests in all. `Tests/ImprovementsTests.swift` has 16: repeat words and their next days (weekends skipped, catching up when ticked late, month ends), ticking and undoing a repeating task, snoozing and waking (not before its day, saved, not an undo step, not for finished tasks or past days), notes and note search, the new fields surviving export with format version 1 and older files loading, Delete All with undo, the needs-you order and summary, the Plan my day message (order, 15-task limit, no notes, no done or archived tasks), and the reminder text and fire times. `Tests/TaskStoreTests.swift` has 38:
 - Adding: trims spaces, ignores blanks, flattens line breaks, and turns a trailing `!`/`!!`/`!!!` into a priority.
 - Tick/untick and the done count; delete and Archive Done.
 - Priority sorting, done tasks sinking below open ones, filtering by tag and hiding done tasks.
@@ -251,11 +291,15 @@ Manual checks in the running app:
 - 2026-10-21, `tools/screenshots.sh`: "↗ Open site" next-step links under tasks.
 - 2026-10-22, a test copy on sample data: typing `#` opens the tag suggestions below the field, floating over the tasks (they first opened above it, fixed), most used first and narrowed by `#wo`; ↓ moves the highlight; Tab types `#work ` and leaves the cursor at the end.
 - 2026-11-14, a test copy (its own app ID) on sample data with stale, parked, finished and accented tasks: the untouched bar's text, Archive Them and Not Now; Archive Done; typing `renew` offers both archived "Renew" tasks, ↓ then Return restores the open one, plain Return adds a new task; the archive screen's order, relative dates, struck-through finished tasks and tag chips; searching `fit` (a tag) and `sci`; ↓ and Return restoring; Esc clearing the search and then leaving; the saved file after each step. Found and fixed: the bar was one VoiceOver element, so pressing it chose Not Now; and the keyboard lost focus when the last search result was restored.
+- 2026-11-30, a test copy (its own app ID) on sample data with a repeating, a noted and a snoozed task: the editorial look in light and dark (`-Appearance dark`), the brief and Show just these, ticking the repeating task (saved as due tomorrow, open, Completed logged), ⌘F finding a task by a word in its note, the archive's "Snoozed · back Mon, Dec 14" row, the Calendar and Activity tabs, and Settings' new sections. Found and fixed: day rows in the Calendar still drew cards, today's circle had low contrast in dark mode, and archive rows' hairlines stopped short.
+- Not yet checked by hand (2026-11-30): the notification itself (turning reminders on asks for macOS permission, which is the owner's to give), the Quick Add hot key and the menu bar panel (they need system-level keys and the menu bar), the right-click Snooze, Repeat and Note menus and the note sheet, the opening animation's feel, and Plan my day opening Claude. Their store-side logic is covered by the tests above.
 - Not yet checked by hand: dark mode for the archive screen, the untouched bar and the "In your archive" list (it can't be forced on one app without changing the system setting); right-click ▸ Archive and Delete for Good; ⌃⌘A and ⇧⌘A from the keyboard; File ▸ Export… and Import… (the panels, the Merge or Replace alert and the error and summary alerts), Ask Claude appearing on hover or selection and opening claude.ai, the Add Link prompt, the tick animation and the "All done" celebration, the deadline picker sheet, month switching and swiping, the keyboard keys in the window (⌫, Space, Return, ↑↓, ⌘0–⌘3, ⌥⌘1–3), VoiceOver reading the cards, renaming in place, tag filtering, Return and Esc in the `#` suggestions, clicking a tag chip and the filter token's ×, Esc clearing the filter, the right-click menus, the history editor, Clear History, undo in the app, and the hover tooltip. These need clicking, and screen access was declined. Their store-side logic is covered by the tests above.
 
 ## Known limits
 
-- Deadlines are days only: no times, reminders or notifications. No subtasks or manual reordering.
+- Deadlines are days only, with no times. Reminders cover the next 7 days, so they stop if the app isn't opened for a week, and a repeating task's later days aren't counted ahead. No subtasks or manual reordering.
+- A snoozed task wakes within a minute of its day starting while the app runs; with the app quit, on the next launch.
+- ⌃⌥Space is fixed; if another app owns it, Quick Add's shortcut doesn't work (the menu bar still does).
 - Filtering is one tag at a time.
 - Tag suggestions follow the `#word` at the end of the add field, not one typed in the middle. A tag whose own name has a hyphen ("Follow-up") can't be typed back exactly, since `#follow-up` reads as "Follow up".
 - Adding or removing a tag, and plain renames, aren't logged in Activity.
