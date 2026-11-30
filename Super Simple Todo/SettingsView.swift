@@ -74,6 +74,7 @@ struct SettingsView: View {
                                     .onSubmit(commitRename)
                                     .onExitCommand { renaming = nil }
                             } else {
+                                categoryMenu(name)
                                 Text(name)
                                 Text("\(store.tasks.filter { $0.tags.contains(name) }.count)")
                                     .foregroundStyle(.tertiary)
@@ -93,7 +94,7 @@ struct SettingsView: View {
                     }
                     .onMove { store.moveTag(from: $0, to: $1) }
                 }
-                .frame(height: 150)
+                .frame(height: 210)
                 HStack {
                     TextField("New tag", text: $newTag)
                         .onSubmit(addTag)
@@ -101,9 +102,9 @@ struct SettingsView: View {
                         .disabled(newTag.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: {
-                Text("Tags")
+                Text("Tags and Categories")
             } footer: {
-                Text("Drag to reorder. Renaming a tag updates every task; deleting removes it from them. You can also type #name in a new task, or right-click a task ▸ Tags.")
+                Text("A tag with a colour is a category, the one area a task belongs to. Click a dot to colour a tag or make it plain; related areas share a colour family. Drag to reorder. Renaming updates every task; deleting removes it from them.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -124,7 +125,7 @@ struct SettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Stored only on this Mac, in your Library folder:", systemImage: "lock")
-                    Text("Tasks.json (\(store.tasks.count) tasks, with notes), Tags.json (\(store.tags.count) tags) and Activity.json (\(store.events.count) actions).")
+                    Text("Tasks.json (\(store.tasks.count) tasks, with notes), Tags.json (\(store.tags.count) tags), Categories.json (\(store.categories.count) categories) and Activity.json (\(store.events.count) actions).")
                         .foregroundStyle(.secondary)
                     Text("Nothing is sent anywhere by the app: no account, no analytics, no network. Ask Claude and Plan my day open Claude with task titles typed in (never notes); you choose whether to press send. Reminders are scheduled by macOS on this Mac.")
                         .foregroundStyle(.secondary)
@@ -172,6 +173,35 @@ struct SettingsView: View {
                                           "↑": "Up Arrow", "↓": "Down Arrow", "/": "or"]
         return keys.map { names[$0] ?? String($0) }.joined()
             .split(separator: " ").joined(separator: " ")
+    }
+
+    /// A dot showing the tag's colour (hollow for a plain tag) that opens a menu to change it.
+    private func categoryMenu(_ name: String) -> some View {
+        let color = store.categories[name]
+        return Menu {
+            Picker("Colour", selection: Binding(
+                get: { color },
+                set: { store.setCategoryColor($0, for: name) }
+            )) {
+                Text("Plain Tag (No Category)").tag(CategoryColor?.none)
+                ForEach(CategoryColor.allCases) { c in Text(c.name).tag(CategoryColor?.some(c)) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            // A menu button draws its label as a template (one colour), so the dot is a ready-coloured image.
+            if let color {
+                Image(nsImage: color.dot)
+            } else {
+                Image(systemName: "circle.dashed").foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 14)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(color == nil ? "A plain tag. Pick a colour to make it a category." : "Category colour: \(color!.name)")
+        .accessibilityLabel(color == nil ? "\(name) is a plain tag" : "\(name) is a category, \(color!.name)")
     }
 
     private func addTag() {

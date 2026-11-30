@@ -24,10 +24,13 @@ d = sys.argv[1]; random.seed(7); now = dt.datetime.now(dt.timezone.utc)
 iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
 today = dt.date.today()
 due = lambda days: None if days is None else (today + dt.timedelta(days=days)).isoformat()
-rows = [("Pay rent", 3, False, ["Daily"], 0), ("Finish quarterly report", 3, False, ["Work"], -1),
+# Old starter tags (Fitness, Study) are left in on purpose: the app folds them into Health and Learning.
+rows = [("Pay rent", 3, False, ["Home"], 0), ("Finish quarterly report", 3, False, ["Work"], -1),
         ("Run 5k", 2, False, ["Fitness"], 2), ("Review chapter 4 notes", 2, False, ["Study"], 9),
-        ("Call the dentist", 1, False, [], 1), ("Water the plants", 0, False, ["Daily"], None),
-        ("Book flights", 1, False, ["Work"], 16), ("Stretch for 10 minutes", 1, True, ["Fitness", "Daily"], None),
+        ("Call the dentist", 1, False, [], 1), ("Water the plants", 0, False, ["Home", "Daily"], None),
+        ("Book flights", 1, False, ["Fun"], 16), ("Dinner with Sam", 0, False, ["People"], 3),
+        ("Sketch the mountain hut", 0, False, ["Hobbies"], None),
+        ("Stretch for 10 minutes", 1, True, ["Fitness", "Daily"], None),
         ("Read that article", 0, True, ["Study"], 0)]
 tasks = []
 for i, (t, p, done, tags, days) in enumerate(rows):
@@ -44,8 +47,9 @@ tasks.append({"id": str(uuid.uuid4()).upper(), "title": "Renew passport", "prior
               "snoozedUntil": due(14)})
 json.dump(tasks, open(f"{d}/Tasks.json", "w"), indent=1)
 json.dump(["Daily", "Fitness", "Work", "Study"], open(f"{d}/Tags.json", "w"))
-names = [("Run 5k", ["Fitness"]), ("Email Sam", ["Work"]), ("Groceries", ["Daily"]), ("Flashcards", ["Study"]),
-         ("Laundry", ["Daily"]), ("Ship report", ["Work"]), ("Call the dentist", [])]
+names = [("Run 5k", ["Fitness"]), ("Email Sam", ["Work"]), ("Groceries", ["Home"]), ("Flashcards", ["Study"]),
+         ("Laundry", ["Home", "Daily"]), ("Ship report", ["Work"]), ("Call the dentist", []),
+         ("Climbing session", ["Fun"]), ("Sketch", ["Hobbies"]), ("Call Mum", ["People"])]
 kinds = ["added"] * 5 + ["completed"] * 4 + ["deleted"] * 2 + ["uncompleted", "priorityChanged"]
 events = []
 for day in range(13, -1, -1):

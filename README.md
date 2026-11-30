@@ -2,17 +2,17 @@
 
 # Super Simple Todo
 
-A calm, very simple Mac checklist: one list, a morning "needs you today" brief, deadline reminders, repeating and snoozed tasks, a calendar, and a chart of what you got done.
+A calm, very simple Mac checklist: one list, colour-coded categories, a morning "needs you today" brief, deadline reminders, repeating and snoozed tasks, a calendar, and a chart of what you got done.
 
 <br clear="left">
 
 <p>
-  <img src="docs/images/tasks.png" width="270" alt="Tasks tab: a serif date heading, a Needs you today brief, then hairline rows with thin priority bars, deadline labels, tags and a folded note">
+  <img src="docs/images/tasks.png" width="270" alt="Tasks tab: a serif date heading, a Needs you today brief, then hairline rows with thin priority bars, tinted category labels (Home, Work, Health, Learning, Fun), deadline labels and a folded note">
   <img src="docs/images/calendar.png" width="270" alt="Calendar tab: a month grid with dots on days that have deadlines, and the selected day's tasks below">
-  <img src="docs/images/activity.png" width="270" alt="Activity tab: actions per day as stacked bars, with a timeline below">
+  <img src="docs/images/activity.png" width="270" alt="Activity tab: a bar of tasks ticked off by category, actions per day as stacked bars, and a timeline below">
 </p>
 
-Type `Run 5k #fitness !! @fri` → a Medium-priority task tagged Fitness, due Friday. `@daily` makes it repeat. Each morning a brief shows what's overdue, due today or High priority, and **Plan my day** hands that list to Claude (you press send). Reminders, ⌘F search, notes, Snooze, a menu bar panel and ⌃⌥Space Quick Add are in [the guide](docs/INSTRUCTIONS.md). Paste a link into a task and it shows underneath as the next step; tasks without one offer **Ask Claude how to start**. Type `#` to pick a tag, click a tag to filter (Esc clears it), double-click to rename, ⌘Z to undo. Right-click ▸ **Archive** parks a task that isn't for now; **Archived** at the bottom brings it back, and so does typing its name again.
+Type `Run 5k #fitness !! @fri` → a Medium-priority task tagged Fitness, due Friday. `#work`, `#health`, `#fun` and the other categories show as a tinted label, and Activity shows how what you finish splits across them. `@daily` makes it repeat. Each morning a brief shows what's overdue, due today or High priority, and **Plan my day** hands that list to Claude (you press send). Reminders, ⌘F search, notes, Snooze, a menu bar panel and ⌃⌥Space Quick Add are in [the guide](docs/INSTRUCTIONS.md). Paste a link into a task and it shows underneath as the next step; tasks without one offer **Ask Claude how to start**. Type `#` to pick a tag, click a tag to filter (Esc clears it), double-click to rename, ⌘Z to undo. Right-click ▸ **Archive** parks a task that isn't for now; **Archived** at the bottom brings it back, and so does typing its name again.
 
 | Bar at the left | Priority | Type |
 |---|---|---|
@@ -27,7 +27,7 @@ flowchart LR
     Tasks & Calendar & Activity & Settings --> Store[TaskStore]
     Store --> Tasks & Calendar & Activity
     Tasks --> Archive["Archive (⇧⌘A)"] --> Store
-    Store --> Files[("Tasks.json · Tags.json · Activity.json")]
+    Store --> Files[("Tasks.json · Tags.json · Categories.json · Activity.json")]
     Menu["Menu bar · ⌃⌥Space"] --> Store
     Store --> Brief["Needs you today"] --> Claude["Plan my day (Claude, on click)"]
     Store --> Notify["Deadline reminders (macOS)"]

@@ -15,6 +15,9 @@ struct Backup: Codable, Equatable {
     var tasks: [TaskItem]
     /// The Activity tab's history, including each completion's time.
     var activity: [ActivityEvent]
+    /// Which tags are categories, and their colours. Optional, so files from before categories
+    /// still import (format version 1 kept) and older builds ignore it.
+    var categories: [String: CategoryColor]? = nil
 
     func encoded() throws -> Data {
         let encoder = JSONEncoder()

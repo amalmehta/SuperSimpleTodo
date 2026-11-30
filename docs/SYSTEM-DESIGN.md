@@ -1,6 +1,6 @@
 # Super Simple Todo — System Design
 
-A friendly single-window Mac checklist: one list, sorted by priority, with optional tags (Daily, Fitness, Work, Study, plus any you create) and deadlines on each task. You add tasks, tick them off, and archive the finished ones or any that aren't for now, bringing them back when they're relevant again. A Calendar tab shows deadlines by month, and an Activity tab charts what you've done over time.
+A friendly single-window Mac checklist: one list, sorted by priority, with optional tags and deadlines on each task, and at most one category per task (a tag with a colour: Work, Learning, Home, Health, Fun, Hobbies, People, or your own). You add tasks, tick them off, and archive the finished ones or any that aren't for now, bringing them back when they're relevant again. A Calendar tab shows deadlines by month, and an Activity tab charts what you've done over time.
 
 ## Architecture
 
@@ -18,7 +18,7 @@ flowchart LR
     TV -->|"archive / restore (archive screen, nudge, add-field offer)"| TS
     TV -->|"ArchiveSearch / StaleTasks"| AR[Archive.swift]
     AV -->|updateEvent / deleteEvents| TS
-    SV -->|tags, clearHistory| TS
+    SV -->|"tags, setCategoryColor, clearHistory"| TS
     App -->|"File ▸ Export… / Import…"| BP[BackupPanels<br/>NSSavePanel / NSOpenPanel]
     BP -->|"backup() / importBackup(_:mode:)"| TS
     BP <-->|"Backup.encoded() / Backup.decode"| BF[(export .json)]
@@ -28,7 +28,10 @@ flowchart LR
     TS -->|save after every change| TJ[(Tasks.json)]
     TS -->|save after every change| AJ[(Activity.json)]
     TS -->|save after every change| SJ[(Tags.json)]
-    TJ & AJ & SJ -->|load on launch| TS
+    TS -->|save after every change| CJ[(Categories.json)]
+    TJ & AJ & SJ & CJ -->|load on launch| TS
+    TS -->|"categories → environment(categoryColors)"| TV
+    AV -->|"categoryBalance (Categories.swift)"| CB[CategoryBalanceBar]
     SV -->|hideDoneTasks| UD[(UserDefaults)]
     AV -->|activityDays| UD
     UD -->|"@AppStorage"| TV
@@ -58,7 +61,9 @@ flowchart LR
 | `Reminders` | `Super Simple Todo/Reminders.swift` | Deadline notifications: what each day's says (`digest`), when they fire (`fireDates`), asking permission, and replacing the scheduled ones (`UNUserNotificationCenter`). |
 | `AppDelegate`, `Prefs`, `GlobalHotKey`, `QuickAddPanel`, `QuickAddView`, `MenuBarPanel` | `Super Simple Todo/QuickAdd.swift` | Owns the store and the jobs that run with the window closed: waking snoozed tasks, rescheduling reminders, the ⌃⌥Space hot key (Carbon `RegisterEventHotKey`, no Accessibility permission) and its floating panel, and the menu bar panel. `Prefs` names every preference key. |
 | `ActivityView`, `EventRow`, `EventEditor`, `ActivityLegend` | `Super Simple Todo/ActivityView.swift` | A "Completed today · this week" line, a stacked bar chart of actions per day (7, 14 or 30 days), a legend, a hover tooltip per day, and a selectable timeline of every action, newest first, under plain day-header rows. ⌫ deletes selected entries; right-click or double-click opens `EventEditor` (task title, action, new priority, date and time, tags). |
-| `SettingsView` | `Super Simple Todo/SettingsView.swift` | All preferences in one place: **Hide done tasks**, the **Tags** list (add, rename, delete, drag to reorder) and **History** (entry count, Clear History… with a confirmation). |
+| `SettingsView` | `Super Simple Todo/SettingsView.swift` | All preferences in one place: **Hide done tasks**, the **Tags and Categories** list (add, rename, delete, drag to reorder, and a colour dot per tag that makes it a category, changes its colour or makes it plain) and **History** (entry count, Clear History… with a confirmation). |
+| `CategoryColor`, `Categories`, `categoryBalance`, `CategoryShare` | `Super Simple Todo/Categories.swift` | The seven category colours (light and dark shades, plus a ready-coloured dot for menu labels), the starter set and the old-tag folds, the `categoryColors` environment value that lets any `TagChips` tint a category, and the per-category count of completions in a range that Activity draws. |
+| `CategoryBalanceBar`, `FlowLayout` | `Super Simple Todo/ActivityView.swift` | Activity's "Ticked off by category" bar: one capsule split by count, then a wrapping legend naming each category and its count, so colour is never the only cue. |
 | `TaskStore` | `Super Simple Todo/TaskStore.swift` | The only place tasks, tags and history change. Every change runs through `change(_:_:)`, which snapshots the state, applies the change, registers an undo step and saves. It also parses `#tag` and `!` markers, sorts and filters, and records one event per action. |
 | `Backup`, `BackupError`, `ImportMode`, `ImportSummary` | `Super Simple Todo/Backup.swift` | The export file: its format name and version, encoding (dates with milliseconds) and checked decoding, which refuses invalid JSON, other JSON, files from a newer version and damaged files with a message naming the problem (e.g. "tasks[0].title is missing."). No AppKit, so it is unit-tested directly. |
 | `BackupPanels` | `Super Simple Todo/BackupPanels.swift` | File ▸ Export… (an `NSSavePanel`, default name "Super Simple Todo <date>.json") and File ▸ Import… (an `NSOpenPanel` for JSON, then a Merge / Replace / Cancel alert, then a summary of what was added and skipped). Errors appear as alerts and import nothing. |
@@ -77,6 +82,15 @@ flowchart LR
 - **Managing tags:** Settings (⌘,) ▸ Tags lets you add, rename (every task updates), delete (removed from every task) and drag to reorder.
 - **The list:** one flat list (open tasks first, then by priority), with no grouping. Each task shows its tags as small grey labels after the title.
 - **Activity:** each timeline row shows the task's tags at the time of the action.
+
+## Categories (2026-11-30)
+
+- **What one is:** a tag with a colour. Nothing else changes about it: `#health` still types it, clicking its label filters by it, and Settings renames, reorders or deletes it like any tag. Colours live in `Categories.json` (tag name → colour key); `Tags.json` keeps the order.
+- **One per task:** the first category typed in a new task wins and later ones are dropped (`Run with Sam #health #people` → Health). Renaming with a category, right-click ▸ Category, or ticking a category in a menu replaces the one the task had. The category is kept first in the task's `tags`, and `TagChips` shows categories first, tinted; plain tags stay grey.
+- **Starter set and folds:** the first launch with no `Categories.json` adds Work (blue), Learning (indigo), Home (teal), Health (green), Fun (amber), Hobbies (rose) and People (plum) ahead of the other tags. The old starter tags fold in: Fitness becomes Health and Study becomes Learning, on tasks and in history, unless that name is already a tag. A same-name tag (Work) simply gains its colour. Daily stays plain. This runs once: the file is saved straight away, and an empty `{}` (after Delete All) doesn't bring the starters back.
+- **Colours by similarity:** blues for obligations (Work, Learning, Home), green for Health, warm tones for free time (Fun, Hobbies, People). Checked with a script: every label's text reads at 4.5:1 or better on its own tinted chip in light and dark mode, and the closest pair (blue and indigo, the same family on purpose) is about 10 CIEDE2000 apart. No category uses terracotta, which stays for High priority and Overdue.
+- **Balance:** Activity counts `completed` events in the chosen 7/14/30 days, under the first tag on the event that is a category now; the rest are "No category". Each tick counts, so a repeating task counts every time; a later untick doesn't subtract (the same rule as "Completed today · this week").
+- **Renaming a tag now renames it in history too,** so the balance keeps counting old completions under the renamed category. Deleting a tag still leaves history alone.
 
 ## Deadlines
 
@@ -183,9 +197,10 @@ The sections version (2026-10-11) saved an optional `"section"` on each task and
 - Tasks: `~/Library/Application Support/Super Simple Todo/Tasks.json`
 - Activity log: `~/Library/Application Support/Super Simple Todo/Activity.json`
 - Known tags and their order: `~/Library/Application Support/Super Simple Todo/Tags.json` (a `Sections.json` from the sections version is migrated once and then kept as `Sections.migrated.json`)
-- All three are pretty-printed JSON with ISO 8601 dates, written atomically. A file that exists but can't be read is renamed to `<name>.unreadable-<date>.json` before the app starts fresh, so the next save can't overwrite it.
+- Which tags are categories, and their colours: `~/Library/Application Support/Super Simple Todo/Categories.json`, e.g. `{ "Health" : "green", "Work" : "blue" }`
+- All four are pretty-printed JSON with ISO 8601 dates, written atomically. A file that exists but can't be read is renamed to `<name>.unreadable-<date>.json` before the app starts fresh, so the next save can't overwrite it.
 - Preferences: UserDefaults for `com.amalmehta.SuperSimpleTodo`: `hideDoneTasks`, `activityDays`.
-- Sample data for trying the app: launch with `--args -TasksFile /path/Tasks.json`. `Activity.json` and `Tags.json` are then read from the same folder, and your real data is never touched. Add `-StartTab activity` to open on the Activity tab. Both options were used for the README screenshots.
+- Sample data for trying the app: launch with `--args -TasksFile /path/Tasks.json`. `Activity.json`, `Tags.json` and `Categories.json` are then read from the same folder, and your real data is never touched. Add `-StartTab activity` to open on the Activity tab. Both options were used for the README screenshots.
 - Nothing leaves the Mac. No network, no accounts, no sync.
 
 ## Export file format
@@ -198,6 +213,7 @@ File ▸ Export… writes one pretty-printed UTF-8 JSON object with sorted keys:
     { "date" : "2026-10-21T08:30:00.250Z", "id" : "7F96…", "kind" : "completed",
       "tags" : [ "Work" ], "taskTitle" : "Write report" }
   ],
+  "categories" : { "Health" : "green", "Work" : "blue" },
   "exportedAt" : "2026-10-21T09:00:00.000Z",
   "format" : "super-simple-todo",
   "tags" : [ "Daily", "Fitness", "Work", "Study" ],
@@ -215,12 +231,14 @@ File ▸ Export… writes one pretty-printed UTF-8 JSON object with sorted keys:
 | `version` | The format version, a whole number. This build writes and reads `1` (`Backup.currentVersion`). A higher number is refused as "exported by a newer version", before the rest of the file is read, so a future format can change anything else. |
 | `exportedAt` | When the file was written. Informational; import ignores it. |
 | `tags` | Known tag names in display order, the same as `Tags.json`. |
+| `categories` | Optional. Which tags are categories: tag name → `blue`, `indigo`, `teal`, `green`, `amber`, `rose` or `plum`, the same as `Categories.json`. A file without it (from before 2026-11-30) imports with this Mac's colours kept for the tags it brings. |
 | `tasks` | Tasks in the order added, archived ones included, each as in `Tasks.json`: `id` (UUID), `title`, `isDone`, `priority` (0 none, 1 low, 2 medium, 3 high), `tags`, `deadline` (a plain `yyyy-MM-dd` day, omitted when unset), `link` (omitted when unset), `createdAt`, `archivedAt` (when it was archived; omitted while it's on the list) `touchedAt` (its last edit, tick or restore; omitted if never), `repeat` (`daily`, `weekdays`, `weekly` or `monthly`; omitted for one-off tasks), `snoozedUntil` (a plain `yyyy-MM-dd` day while snoozed) and `notes` (omitted when empty). IDs must be unique. |
 | `activity` | The Activity tab's history, as in `Activity.json`: `id`, `date`, `kind` (`added`, `completed`, `deleted`, `uncompleted`, `priorityChanged`), `taskTitle`, `detail` (the new priority's name, for `priorityChanged`) and `tags` at the time. IDs must be unique. |
 
 - **Completion timestamps** are the `date` of `completed` entries in `activity`; a task itself only stores `isDone`. This is what the Activity chart, the "Completed today · this week" line and the calendar's finished list are drawn from.
 - **Dates** are ISO 8601 in UTC with milliseconds. Import also accepts them without milliseconds, so a hand-written file works. The app's own files keep dates to the second, so an export of a relaunched app round-trips exactly.
 - **Damaged files** (invalid JSON, a missing or non-numeric `version`, a missing or wrongly typed field, an unknown `kind` or `priority`, a bad date, a repeated ID) are refused with an alert naming the first problem, such as "tasks[0].title is missing." Nothing is imported.
+- **Categories (added 2026-11-30) kept version 1:** `categories` is optional, and an older build ignores it, showing categories as plain grey tags.
 - **Repeat, snooze and note fields (added 2026-11-30) kept version 1** for the same reason: they're optional. In an older build a snoozed task looks archived for good and a repeating task looks one-off.
 - **Archive fields (added 2026-11-14) kept version 1:** `archivedAt` and `touchedAt` are optional and omitted when unset, so files without them still import, and an older build reading a newer file simply ignores them. The cost: in an older build, archived tasks would show up on the list. Raising the version would have made older builds refuse the file outright, which seemed worse.
 - **Changing the format:** raise `Backup.currentVersion`, keep reading every older version (convert it on import), and note the change here.
@@ -245,6 +263,7 @@ File ▸ Export… writes one pretty-printed UTF-8 JSON object with sorted keys:
 - **Old files still load.** Tasks without a `priority` key load as None, and a missing `Activity.json` is filled in from creation dates.
 - **Save on every change, written atomically.** There's no unsaved state, and a crash can't leave a half-written file.
 - **The store takes a file URL.** Tests use temporary files, and `-TasksFile` points the app at sample data.
+- **Test runs never touch your data (fixed 2026-11-30).** The tests run inside a launched copy of the app (the test host). Until this fix, that copy opened the real Application Support folder, so a test run could migrate or save your real files, and its reminder job could have cleared your real deadline notifications (both copies share one app ID). Now, when `XCTestConfigurationFilePath` is set, `TaskStore.defaultFileURL` is a fresh temporary folder and `AppDelegate` skips the snooze, reminder and hot-key jobs. Found when the categories setup had already run on the owner's data during a test run; it left the data as the install would have.
 - **The icon is drawn in code, not a design file.** It can be regenerated and diffed, needs no design app, and stays in step with the priority colors. The trade-off is that tweaking it means editing the script. It uses the classic rounded-square asset catalog icon rather than a macOS 26 Icon Composer (`.icon`) file, so it doesn't pick up the new glass and tinted styles.
 - **XcodeGen (`project.yml`) generates the Xcode project.** Run `xcodegen generate` after adding a file. The generated `.xcodeproj` is committed.
 - **Export is one versioned file, separate from the live files.** One file is easier to move and email than three, and the `format`/`version` header lets the app refuse what it can't read instead of guessing. Merge dedupes by ID and keeps the local copy, so local edits are never overwritten by an older export; use Replace to restore a backup exactly.
@@ -254,11 +273,14 @@ File ▸ Export… writes one pretty-printed UTF-8 JSON object with sorted keys:
 - **"Untouched" uses a saved `touchedAt`, not the activity log.** Events record a task's title, not its ID, so they can't reliably say when a given task was last edited. One optional date per task is simpler and survives renames.
 - **Archiving isn't logged in Activity,** like deadlines, so the chart keeps its five validated colours. Restoring a finished task is logged as Unticked, because that's what happens to it.
 - **The add field offers archived tasks only after ↓.** Return still adds what you typed unless you picked a match, so typing a new task that happens to resemble an old one never restores it by surprise.
+- **Categories are coloured tags, not a second field (owner's choice, 2026-11-30).** Typing, filtering, suggestions, renaming, export and undo already work for tags, so a category reuses all of it, and you don't have to learn a second marker. The cost is that "one per task" is a rule the store enforces on edits rather than something the data shape guarantees: a task can still hold two categories if you colour a tag it already has alongside another, and it keeps both until you change it. Nothing is dropped silently from existing tasks.
+- **A fixed starter set you can change.** Colouring is deliberate (Settings), so typing a new `#word` makes a plain tag, never a new category; the set doesn't drift into near-duplicates.
+- **Balance counts completions, not time.** The app doesn't know how long a task took, so "balance" means how many things you finished in each area. Ten five-minute chores outweigh one long climb.
 - **No feedback tab.** Left out at the owner's request (2026-10-06).
 
 ## Testing
 
-101 XCTest unit tests in all. `Tests/ImprovementsTests.swift` has 16: repeat words and their next days (weekends skipped, catching up when ticked late, month ends), ticking and undoing a repeating task, snoozing and waking (not before its day, saved, not an undo step, not for finished tasks or past days), notes and note search, the new fields surviving export with format version 1 and older files loading, Delete All with undo, the needs-you order and summary, the Plan my day message (order, 15-task limit, no notes, no done or archived tasks), and the reminder text and fire times. `Tests/TaskStoreTests.swift` has 38:
+115 XCTest unit tests in all. `Tests/CategoriesTests.swift` has 13: a fresh install's seven categories then Daily; Fitness and Study folding into Health and Learning on tasks and in history, once; skipping a fold when the new name exists (keeping its spelling); Delete All not reseeding; two typed categories keeping the first; rename replacing the category while plain tags only add; toggling a category tag replacing the other; Set Category on several tasks as one undo step, None, and ignoring a non-category; colouring a tag, renaming it (colour and history follow) and deleting it; colour changes undoable; export carrying `categories` and an older file keeping this Mac's colours; the balance's range, order, "No category" and ignoring other kinds; and the spoken "Category: … Tags: …" text. Seven older tests now expect the starter categories in the tag list. `TaskStoreTests` also checks that a test run's data path is a throwaway folder, never Application Support. `Tests/ImprovementsTests.swift` has 16: repeat words and their next days (weekends skipped, catching up when ticked late, month ends), ticking and undoing a repeating task, snoozing and waking (not before its day, saved, not an undo step, not for finished tasks or past days), notes and note search, the new fields surviving export with format version 1 and older files loading, Delete All with undo, the needs-you order and summary, the Plan my day message (order, 15-task limit, no notes, no done or archived tasks), and the reminder text and fire times. `Tests/TaskStoreTests.swift` has 38:
 - Adding: trims spaces, ignores blanks, flattens line breaks, and turns a trailing `!`/`!!`/`!!!` into a priority.
 - Tick/untick and the done count; delete and Archive Done.
 - Priority sorting, done tasks sinking below open ones, filtering by tag and hiding done tasks.
@@ -292,6 +314,8 @@ Manual checks in the running app:
 - 2026-10-22, a test copy on sample data: typing `#` opens the tag suggestions below the field, floating over the tasks (they first opened above it, fixed), most used first and narrowed by `#wo`; ↓ moves the highlight; Tab types `#work ` and leaves the cursor at the end.
 - 2026-11-14, a test copy (its own app ID) on sample data with stale, parked, finished and accented tasks: the untouched bar's text, Archive Them and Not Now; Archive Done; typing `renew` offers both archived "Renew" tasks, ↓ then Return restores the open one, plain Return adds a new task; the archive screen's order, relative dates, struck-through finished tasks and tag chips; searching `fit` (a tag) and `sci`; ↓ and Return restoring; Esc clearing the search and then leaving; the saved file after each step. Found and fixed: the bar was one VoiceOver element, so pressing it chose Not Now; and the keyboard lost focus when the last search result was restored.
 - 2026-11-30, a test copy (its own app ID) on sample data with a repeating, a noted and a snoozed task: the editorial look in light and dark (`-Appearance dark`), the brief and Show just these, ticking the repeating task (saved as due tomorrow, open, Completed logged), ⌘F finding a task by a word in its note, the archive's "Snoozed · back Mon, Dec 14" row, the Calendar and Activity tabs, and Settings' new sections. Found and fixed: day rows in the Calendar still drew cards, today's circle had low contrast in dark mode, and archive rows' hairlines stopped short.
+- 2026-11-30, categories, a test copy (its own app ID) on sample data with the old starter tags, an uncategorised task and a task holding two categories: Fitness and Study arrived as Health and Learning; tinted labels in light and dark; Activity's balance bar and legend; Settings' colour dots; typing `Run with Sam #sam #health #people !!!` gave Health + Sam; deleting a category (Learning) removed it from tasks, tags and `Categories.json`. Found and fixed: the legend stacked seven lines high (now wraps across), and the Settings dots drew white (a menu label is drawn as a template image, so the dot is now a ready-coloured image).
+- Not yet checked by hand (2026-11-30, categories): right-click ▸ Category and Settings' colour menu (background control can't open menus), clicking a category label to filter and its tinted filter token, and VoiceOver reading "Category: …". Their store-side logic is covered by `CategoriesTests`.
 - Not yet checked by hand (2026-11-30): the notification itself (turning reminders on asks for macOS permission, which is the owner's to give), the Quick Add hot key and the menu bar panel (they need system-level keys and the menu bar), the right-click Snooze, Repeat and Note menus and the note sheet, the opening animation's feel, and Plan my day opening Claude. Their store-side logic is covered by the tests above.
 - Not yet checked by hand: dark mode for the archive screen, the untouched bar and the "In your archive" list (it can't be forced on one app without changing the system setting); right-click ▸ Archive and Delete for Good; ⌃⌘A and ⇧⌘A from the keyboard; File ▸ Export… and Import… (the panels, the Merge or Replace alert and the error and summary alerts), Ask Claude appearing on hover or selection and opening claude.ai, the Add Link prompt, the tick animation and the "All done" celebration, the deadline picker sheet, month switching and swiping, the keyboard keys in the window (⌫, Space, Return, ↑↓, ⌘0–⌘3, ⌥⌘1–3), VoiceOver reading the cards, renaming in place, tag filtering, Return and Esc in the `#` suggestions, clicking a tag chip and the filter token's ×, Esc clearing the filter, the right-click menus, the history editor, Clear History, undo in the app, and the hover tooltip. These need clicking, and screen access was declined. Their store-side logic is covered by the tests above.
 
@@ -301,6 +325,9 @@ Manual checks in the running app:
 - A snoozed task wakes within a minute of its day starting while the app runs; with the app quit, on the next launch.
 - ⌃⌥Space is fixed; if another app owns it, Quick Add's shortcut doesn't work (the menu bar still does).
 - Filtering is one tag at a time.
+- A task can still end up with two categories if you colour a tag it already has next to another; it shows both until you set one. The balance counts it under the first.
+- Deleting a category leaves history alone, so its old completions move to "No category" in the balance.
+- An export from before categories brings old starter tags (Fitness, Study) back as plain tags; they aren't folded again.
 - Tag suggestions follow the `#word` at the end of the add field, not one typed in the middle. A tag whose own name has a hyphen ("Follow-up") can't be typed back exactly, since `#follow-up` reads as "Follow up".
 - Adding or removing a tag, and plain renames, aren't logged in Activity.
 - Undo history lasts until the app quits.

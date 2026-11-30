@@ -19,6 +19,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: break
         }
+        // While hosting the unit tests, run none of the background jobs: they would reschedule (and so
+        // clear) your real deadline reminders, which share this app's ID, and take the ⌃⌥Space hot key.
+        guard !TaskStore.isTestHost else { return }
         store.wakeSnoozed()
         // Once a minute and whenever you come back to the app: a snoozed task's day may have come.
         Timer.publish(every: 60, on: .main, in: .common).autoconnect()

@@ -29,7 +29,7 @@ xcodebuild -project SuperSimpleTodo.xcodeproj -scheme "Super Simple Todo" -deriv
 open "build/Build/Products/Debug/Super Simple Todo.app"
 ```
 
-Run the tests (101 unit tests):
+Run the tests (115 unit tests; they never read or write your real tasks):
 
 ```bash
 xcodebuild -project SuperSimpleTodo.xcodeproj -scheme "Super Simple Todo" -derivedDataPath build test
@@ -49,12 +49,23 @@ xcodegen generate
 |---|---|
 | `!`, `!!`, `!!!` | Low, Medium, High priority (a pale blue, blue or terracotta bar at the row's left; no bar is none) |
 | `#name` | Adds a tag. A new name creates the tag, e.g. `#deep-work` → "Deep work". Use as many as you like. |
+| `#work`, `#health`, `#fun`… | Puts it in a **category**: Work, Learning, Home, Health, Fun, Hobbies or People to start with. A task has one category at most; if you type two, the first wins. |
 | `@daily`, `@weekdays`, `@weekly`, `@monthly` | Makes it repeat. Ticking it logs it as done and brings it straight back with its next day. Without a day it's due today. |
 | `@day` | Sets a deadline: `@today`, `@tomorrow`, `@fri` (the next Friday, today included), `@oct30`, `@30oct`, `@10/30` or `@2026-10-30`. A date that has already passed this year means next year. Other `@` words, like an email address, stay in the title. |
 
 | A link | `https://…` or `www.…` anywhere becomes the task's next step, shown under its title. |
 
 Example: `Finish report #work !!! @fri`
+
+**Categories** are tags with a colour: the one area of life a task belongs to. They show as a tinted label (other tags stay grey), and the Activity tab shows how what you finish splits across them. Related areas share a colour family, so you can read the list at a glance:
+
+| Colour family | Categories |
+|---|---|
+| Blues (things you owe) | Work (blue), Learning (indigo), Home (teal) |
+| Green | Health |
+| Warm (free time) | Fun (amber), Hobbies (rose), People (plum) |
+
+A task that spans two areas goes under its main one; add the other angle as a plain tag (`Run with Sam #health #sam`). Change the set in Settings ▸ Tags and Categories.
 
 **Work with tasks:**
 - Click the circle to tick a task done, and click again to untick it.
@@ -63,8 +74,8 @@ Example: `Finish report #work !!! @fri`
   - Space ticks or unticks
   - Return renames (Return again saves, Esc cancels)
   - ↑↓ move the selection
-- Double-click a task to rename it. Typing `#tag` or `!!` while renaming adds a tag or sets the priority.
-- Right-click a task for **Rename**, **Priority ▸**, **Deadline ▸** (Today, Tomorrow, In a Week, Pick a Date…, Remove Deadline), **Repeat ▸** (Never, Every Day, Every Weekday, Every Week, Every Month), **Tags ▸** (tick or untick a tag, or **New Tag…**), **Add Note… / Edit Note…**, **Snooze ▸** (Tomorrow, Next Week, Next Month, Pick a Date…), **Archive** and **Delete**.
+- Double-click a task to rename it. Typing `#tag` or `!!` while renaming adds a tag or sets the priority; typing a category replaces the one it had.
+- Right-click a task for **Rename**, **Priority ▸**, **Deadline ▸** (Today, Tomorrow, In a Week, Pick a Date…, Remove Deadline), **Repeat ▸** (Never, Every Day, Every Weekday, Every Week, Every Month), **Category ▸** (None or one category), **Tags ▸** (tick or untick a tag, or **New Tag…**), **Add Note… / Edit Note…**, **Snooze ▸** (Tomorrow, Next Week, Next Month, Pick a Date…), **Archive** and **Delete**.
 - **Notes:** a note shows as one grey line under the title. Click it to read the rest. It stays on this Mac and is never sent to Claude.
 - **Search:** ⌘F (or the magnifier) opens a field above the list. It matches the start of words in titles, tags and notes, so `lisb` finds a task whose note says Lisbon. Esc clears it.
 - **Snooze:** a snoozed task waits in the archive ("Snoozed · back Mon, Dec 14") and comes back onto your list, open, on that day.
@@ -75,7 +86,7 @@ Example: `Finish report #work !!! @fri`
   - Right-click ▸ **Ask Claude How to Start** does the same for any task.
 - A task with a deadline shows "Today", "Tomorrow", a weekday within the next week, or a date. Past deadlines on open tasks show a red "Overdue". Deadlines don't change the order. With several selected: **Tick or Untick** and **Delete**.
 - Type `#` in the add field to pick from your tags, most used first. Keep typing to narrow the list, ↑↓ to choose, Tab or Return to add it, Esc to close it.
-- Click a tag on a task to show only tasks with that tag. Click × on the "Showing" token, or press Esc, to show everything again.
+- Click a tag or category on a task to show only tasks with it. Click × on the "Showing" token, or press Esc, to show everything again.
 - **Archive Done** (or ⇧⌘⌫) moves every finished task to the archive. Nothing is deleted.
 - The list shows open tasks first, sorted High → None and then by the order you added them. Done tasks sit at the bottom.
 - **⌘Z** undoes the last change and **⇧⌘Z** redoes it. That includes deletes, archiving and restoring, ticks, renames, tag changes and history edits.
@@ -120,7 +131,7 @@ Example: `Finish report #work !!! @fri`
 - ⌃⌥Space: Quick Add from any app
 - ⌘,: Settings
 
-**VoiceOver:** each task reads as its title, then done or not done, priority, tags, deadline and link. Its actions (VO-⌘-Space) tick it, rename it, open its next step or filter by a tag.
+**VoiceOver:** each task reads as its title, then done or not done, priority, category, tags, deadline and link. Its actions (VO-⌘-Space) tick it, rename it, open its next step or filter by a tag.
 
 **Calendar tab:**
 - **Month grid:** each day shows up to three dots in the priority colors of tasks due that day. Grey dots are done tasks. A small green check marks days you finished something.
@@ -129,6 +140,7 @@ Example: `Finish report #work !!! @fri`
 
 **Activity tab:**
 - **Summary line:** how many tasks you completed today and this week.
+- **Ticked off by category:** one thin bar showing how the tasks you finished in the range split across categories, with each category's count below (and "No category" in grey). Each tick counts, so a repeating task counts every time; a task counts under the category it had when you ticked it.
 - **Chart:** a bar chart of what you did each day (Added, Completed, Deleted, Unticked, Priority changed) over 7, 14 or 30 days. Hover a bar for that day's numbers.
 - **Timeline:** every action with its tags.
 
@@ -143,14 +155,15 @@ Example: `Finish report #work !!! @fri`
 - **Reminders:** on or off, and the time.
 - **Menu Bar and Quick Add:** show the menu bar icon; the ⌃⌥Space shortcut.
 - **Your Data:** what's stored and where, **Show in Finder**, **Export…** and **Delete All Data…** (⌘Z in the main window brings it back until you quit).
-- **Tags:** add, rename, delete, or drag to reorder. Renaming or deleting a tag updates every task that has it.
+- **Tags and Categories:** add, rename, delete, or drag to reorder. Click the dot beside a tag to give it a colour (making it a category), change the colour, or make it a plain tag again. Renaming or deleting updates every task that has it, and renaming also updates your history.
 - **History:** how many actions are recorded, and **Clear History…**
 
 ## Your data
 
 Everything stays on your Mac, in `~/Library/Application Support/Super Simple Todo/`:
 - `Tasks.json`: your tasks, archived ones included (marked with the date they were archived)
-- `Tags.json`: your tags
+- `Tags.json`: your tags, in order
+- `Categories.json`: which tags are categories, and their colours
 - `Activity.json`: the history behind the Activity tab
 
 The app saves after every change. If a file is ever damaged and can't be read, the app keeps it as `Tasks.unreadable-<date>.json` (or the equivalent for the other files) and starts fresh, rather than overwriting it.
@@ -171,7 +184,7 @@ Two launch options, for testing and screenshots. Neither touches your real data:
 open "build/Build/Products/Debug/Super Simple Todo.app" --args -TasksFile /path/to/Tasks.json -StartTab activity
 ```
 
-- `-TasksFile`: read and write tasks from that file. `Tags.json` and `Activity.json` come from the same folder.
+- `-TasksFile`: read and write tasks from that file. `Tags.json`, `Categories.json` and `Activity.json` come from the same folder.
 - `-StartTab calendar` or `-StartTab activity`: open on that tab.
 - `-Appearance dark` (or `light`): use that look whatever the system setting, for checking dark mode.
 

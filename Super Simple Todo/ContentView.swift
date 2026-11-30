@@ -21,6 +21,7 @@ struct ContentView: View {
         }
         .frame(minWidth: 340, minHeight: 360)
         .tint(Theme.accent)
+        .environment(\.categoryColors, store.categories)
         .openingAnimation()
         .onAppear { store.undoManager = undoManager }
         .onChange(of: undoManager) { store.undoManager = undoManager }
@@ -666,8 +667,19 @@ struct TasksView: View {
             .pickerStyle(.inline)
             .labelsHidden()
         }
+        Menu("Category") {
+            Picker("Category", selection: Binding(
+                get: { store.category(of: task) },
+                set: { store.setCategory($0, for: [task.id]) }
+            )) {
+                Text("None").tag(String?.none)
+                ForEach(store.categoryNames, id: \.self) { name in Text(name).tag(String?.some(name)) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        }
         Menu("Tags") {
-            ForEach(store.tags, id: \.self) { name in
+            ForEach(store.plainTags, id: \.self) { name in
                 Toggle(name, isOn: Binding(
                     get: { task.tags.contains(name) },
                     set: { _ in store.toggleTag(name, for: task.id) }
@@ -686,14 +698,20 @@ struct TasksView: View {
     }
 }
 
-/// A task's tags as small grey labels; clickable when `onTap` is given.
+/// A task's tags as small labels, clickable when `onTap` is given: its category first, tinted in its
+/// colour, then the other tags in grey.
 struct TagChips: View {
     let tags: [String]
     var onTap: ((String) -> Void)?
+    @Environment(\.categoryColors) private var colors
+
+    private var ordered: [String] {
+        tags.filter { colors[$0] != nil } + tags.filter { colors[$0] == nil }
+    }
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(tags, id: \.self) { tag in
+            ForEach(ordered, id: \.self) { tag in
                 if let onTap {
                     Button { onTap(tag) } label: { chip(tag) }
                         .buttonStyle(.plain)
@@ -704,14 +722,34 @@ struct TagChips: View {
             }
         }
         .accessibilityElement(children: onTap == nil ? .combine : .contain)
-        .accessibilityLabel("Tags: \(tags.joined(separator: ", "))")
+        .accessibilityLabel(TagChips.spokenText(tags, colors: colors))
     }
 
+    @ViewBuilder
     private func chip(_ tag: String) -> some View {
-        Text(tag)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
+        if let color = colors[tag]?.color {
+            Text(tag)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 1)
+                .background(color.opacity(0.16), in: Capsule())
+        } else {
+            Text(tag)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+
+    /// "Category: Health. Tags: Fitness, Sam" (either part left out when empty).
+    static func spokenText(_ tags: [String], colors: [String: CategoryColor]) -> String {
+        let categories = tags.filter { colors[$0] != nil }, plain = tags.filter { colors[$0] == nil }
+        var parts: [String] = []
+        if !categories.isEmpty { parts.append("Category: \(categories.joined(separator: ", "))") }
+        if !plain.isEmpty { parts.append("Tags: \(plain.joined(separator: ", "))") }
+        return parts.joined(separator: ". ")
     }
 }
 
@@ -719,10 +757,13 @@ struct TagChips: View {
 struct FilterToken: View {
     let tag: String
     let onRemove: () -> Void
+    @Environment(\.categoryColors) private var colors
+    /// A category's own colour, otherwise the accent.
+    private var tint: Color { colors[tag]?.color ?? Theme.accent }
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "tag.fill").imageScale(.small)
+            Image(systemName: colors[tag] == nil ? "tag.fill" : "circle.fill").imageScale(.small)
             Text(tag).lineLimit(1)
             Button(action: onRemove) {
                 Image(systemName: "xmark.circle.fill")
@@ -733,12 +774,12 @@ struct FilterToken: View {
             .accessibilityLabel("Remove \(tag) filter")
         }
         .font(.callout.weight(.medium))
-        .foregroundStyle(Theme.accent)
+        .foregroundStyle(tint)
         .padding(.leading, 8)
         .padding(.trailing, 4)
         .padding(.vertical, 2)
-        .background(Theme.accent.opacity(0.12), in: Capsule())
-        .overlay(Capsule().stroke(Theme.accent.opacity(0.35)))
+        .background(tint.opacity(0.12), in: Capsule())
+        .overlay(Capsule().stroke(tint.opacity(0.35)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Showing only \(tag) tasks")
         .accessibilityAction(named: "Show All Tasks", onRemove)
@@ -760,6 +801,7 @@ struct TaskRow: View {
     @State private var hoverTask: Task<Void, Never>?
     /// Whether the note shows in full or as its first line.
     @State private var noteOpen = false
+    @Environment(\.categoryColors) private var categoryColors
 
     private var showsClaude: Bool {
         !task.isDone && task.link == nil && editor == nil && (isSelected || hoverSettled)
@@ -839,7 +881,7 @@ struct TaskRow: View {
         // circle, rename, link and tag clicks as actions. While renaming, the field stays reachable.
         .accessibilityElement(children: editor == nil ? .ignore : .contain)
         .accessibilityLabel(task.title)
-        .accessibilityValue(Self.accessibilityValue(for: task))
+        .accessibilityValue(Self.accessibilityValue(for: task, categories: categoryColors))
         .accessibilityAction { onToggle() }
         .accessibilityAction(named: task.isDone ? "Mark Not Done" : "Mark Done") { onToggle() }
         .accessibilityActions {
@@ -873,10 +915,11 @@ struct TaskRow: View {
     }
 
     /// What VoiceOver says after the title: done state, priority, tags, deadline, repeat, note and next step.
-    static func accessibilityValue(for task: TaskItem, now: Date = Date(), calendar: Calendar = .current) -> String {
+    static func accessibilityValue(for task: TaskItem, categories: [String: CategoryColor] = [:],
+                                   now: Date = Date(), calendar: Calendar = .current) -> String {
         var parts = [task.isDone ? "Done" : "Not done",
                      task.priority == .none ? "No priority" : "\(task.priority.name) priority"]
-        if !task.tags.isEmpty { parts.append("Tags: \(task.tags.joined(separator: ", "))") }
+        if !task.tags.isEmpty { parts.append(TagChips.spokenText(task.tags, colors: categories)) }
         if let deadline = task.deadline {
             parts.append(DeadlineLabel.spokenText(for: deadline, isDone: task.isDone, now: now, calendar: calendar))
         }

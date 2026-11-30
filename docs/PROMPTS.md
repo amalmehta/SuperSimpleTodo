@@ -45,3 +45,33 @@ The prompts given in each session, word for word and in order, each with a line 
 3. Answers in the question widget (round 2): "B · Editorial list"; the current UI is "Too colourful", "Too dense" and has a "Generic look"; the must-have is "Deadline notifications".
 
    Led to the editorial revamp and the ten features, notifications first; 16 new tests (101 in all), a run on sample data, and these docs.
+
+## 2026-11-30 — Category flags
+
+1. > super_simple_todo: update this existing project. It's already built, so change what's here rather than starting it again.
+   >
+   > What I want changed, in my words:
+   > make a flag for fun / work / hobbies / health / etc (different categories)
+   >
+   > How to go about it:
+   > - Read super_simple_todo.md and follow its META-INSTRUCTIONS, then the README and docs, and work the way the project already does.
+   > - Edit what's here in place. Before rewriting a file wholesale or deleting anything, show me what would change and wait for my yes.
+   > - Keep the README and docs in step with what changes, and add a CHANGELOG line if the project keeps one.
+
+   Led to reading the spec (tags had replaced sections on 2026-10-21 at the owner's request) and asking, in the question widget, what a category should do that a tag doesn't.
+
+2. Answers in the question widget (round 1): "See it at a glance", "One area per task", "See my balance" and "A fixed set, not freeform"; "Coloured tags, one each"; starters "Home", "Learning", "People" and "Just the four" (conflicting); "Tinted label".
+
+   Set the shape: a category is a tag with a colour, one per task, shown as a tinted label. The conflicting starter answer was asked again.
+
+3. Answers in the question widget (round 2): "All seven"; "Pick the main one"; "Bar on Activity"; "Fold into categories".
+
+   Led to Categories.swift and Categories.json, the one-per-task rule in the store, tinted labels, right-click ▸ Category, colour dots in Settings, the Activity balance bar, 13 new tests (114 in all), a run on sample data in light and dark, new screenshots, and these docs.
+
+4. > Install it
+
+   (The next-step button.) Installed the Release build in /Applications. That turned up a bug: the unit tests' host app had opened the real data folder, so the categories setup had already run there during a test run (the data was left exactly as the install would have).
+
+5. > Yes, fix it here
+
+   (The next-step button.) Test runs now use a throwaway temp folder and skip the background jobs; a new test checks the path, and a before/after fingerprint of the real files showed them unchanged across a full test run (115 tests).
