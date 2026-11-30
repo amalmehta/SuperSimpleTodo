@@ -12,8 +12,9 @@ enum ArchiveSearch {
 
     /// True when every query word starts a word of the task's title or one of its tags,
     /// so "ren pass" finds "Renew passport" and "fit" finds anything tagged Fitness.
-    static func matches(_ queryWords: [String], _ task: TaskItem) -> Bool {
-        let haystack = words(task.title) + task.tags.flatMap(words)
+    /// With `includeNotes`, words in the task's note count too (the list's ⌘F search).
+    static func matches(_ queryWords: [String], _ task: TaskItem, includeNotes: Bool = false) -> Bool {
+        let haystack = words(task.title) + task.tags.flatMap(words) + (includeNotes ? words(task.notes ?? "") : [])
         return queryWords.allSatisfy { q in haystack.contains { $0.hasPrefix(q) } }
     }
 

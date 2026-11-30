@@ -3,6 +3,8 @@ import SwiftUI
 extension Notification.Name {
     static let newTask = Notification.Name("SuperSimpleTodo.newTask")
     static let showTab = Notification.Name("SuperSimpleTodo.showTab")
+    static let findTasks = Notification.Name("SuperSimpleTodo.findTasks")
+    static let planDay = Notification.Name("SuperSimpleTodo.planDay")
 }
 
 struct ContentView: View {
@@ -18,6 +20,8 @@ struct ContentView: View {
             ActivityView().tabItem { Text("Activity") }.tag("activity")
         }
         .frame(minWidth: 340, minHeight: 360)
+        .tint(Theme.accent)
+        .openingAnimation()
         .onAppear { store.undoManager = undoManager }
         .onChange(of: undoManager) { store.undoManager = undoManager }
         .onReceive(NotificationCenter.default.publisher(for: .showTab)) { note in
@@ -58,9 +62,46 @@ struct TasksView: View {
     @FocusState private var archiveListFocused: Bool
     /// The untouched tasks showing when you chose Not Now; the nudge returns once another one appears.
     @AppStorage("dismissedStaleTasks") private var dismissedStale = ""
+    /// The day the morning brief was closed ("yyyy-MM-dd"); it stays closed for the rest of that day.
+    @AppStorage(Prefs.briefClosedDay) private var briefClosedDay = ""
+    /// True while the list shows only what needs you today ("Show just these").
+    @State private var focusNeedsYou = false
+    /// The ⌘F search over the list, and whether its field is showing.
+    @State private var searching = false
+    @State private var searchText = ""
+    @FocusState private var listSearchFocused: Bool
+    /// The task whose note is being edited, and the text.
+    @State private var noteTarget: TaskItem?
+    @State private var noteText = ""
+    /// The task the "Snooze ▸ Pick a Date…" sheet is for.
+    @State private var snoozeTarget: TaskItem?
+
+    private var needsYou: [TaskItem] { Brief.needsYou(store.tasks) }
 
     private var visibleTasks: [TaskItem] {
-        tagFilter.apply(to: store.sortedTasks, hideDone: hideDoneTasks)
+        var list = tagFilter.apply(to: store.sortedTasks, hideDone: hideDoneTasks)
+        if focusNeedsYou {
+            let ids = Set(needsYou.map(\.id))
+            list = list.filter { ids.contains($0.id) }
+        }
+        let q = ArchiveSearch.words(searchText)
+        if !q.isEmpty { list = list.filter { ArchiveSearch.matches(q, $0, includeNotes: true) } }
+        return list
+    }
+
+    /// Clears the narrowest thing narrowing the list (search, then focus, then tag). False if none was on.
+    private func clearOneFilter() -> Bool {
+        if searching || !searchText.isEmpty {
+            searchText = ""
+            withAnimation(motion) { searching = false }
+        } else if focusNeedsYou {
+            withAnimation(motion) { focusNeedsYou = false }
+        } else if tagFilter.isActive {
+            tagFilter.clear()
+        } else {
+            return false
+        }
+        return true
     }
 
     private var archiveResults: [TaskItem] {
@@ -125,6 +166,22 @@ struct TasksView: View {
         .sheet(item: $deadlineTarget) { task in
             DeadlinePicker(task: task) { store.setDeadline($0, for: task.id) }
         }
+        .sheet(item: $snoozeTarget) { task in
+            DeadlinePicker(task: task, purpose: .snooze) { day in
+                if let day { snooze([task.id], until: day) }
+            }
+        }
+        .sheet(item: $noteTarget) { task in
+            NoteEditor(title: task.title, text: $noteText) { store.setNotes(noteText, for: task.id) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .findTasks)) { _ in
+            guard isActive, !showingArchive else { return }
+            withAnimation(motion) { searching = true }
+            DispatchQueue.main.async { listSearchFocused = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .planDay)) { _ in
+            openURL(NextStep.planURL(for: store.tasks))
+        }
         .onAppear { inputFocused = true }
         .onReceive(NotificationCenter.default.publisher(for: .newTask)) { _ in
             showingArchive = false
@@ -173,26 +230,49 @@ struct TasksView: View {
 
     @ViewBuilder
     private var listScreen: some View {
-        GreetingHeader(done: store.doneCount, total: store.activeTasks.count)
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
+        EditorialHeader(done: store.doneCount, total: store.activeTasks.count, onSearch: {
+            NotificationCenter.default.post(name: .findTasks, object: nil)
+        })
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+
+        let urgent = needsYou
+        if !urgent.isEmpty, briefClosedDay != Brief.dayKey() || focusNeedsYou {
+            MorningBrief(tasks: urgent, focused: focusNeedsYou, onFocus: {
+                withAnimation(motion) { focusNeedsYou.toggle() }
+            }, onPlan: {
+                openURL(NextStep.planURL(for: store.tasks))
+            }, onClose: {
+                withAnimation(motion) {
+                    briefClosedDay = Brief.dayKey()
+                    focusNeedsYou = false
+                }
+            })
+            .padding(.horizontal, 20)
             .padding(.bottom, 10)
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+
+        if searching {
+            SearchField(text: $searchText, focused: $listSearchFocused, prompt: "Search tasks, tags and notes",
+                        onDown: { move(.down) }, onEscape: { _ = clearOneFilter(); inputFocused = true })
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+        }
 
         AddTaskField(text: $newTitle, focused: $inputFocused, tags: store.tags, tasks: store.activeTasks,
                      archived: store.archivedTasks, onSubmit: {
             store.add(newTitle)
             newTitle = ""
-        }, onMoveDown: { move(.down) }, onEscape: { tagFilter.clear() }, onRestore: { task in
+        }, onMoveDown: { move(.down) }, onEscape: { _ = clearOneFilter() }, onRestore: { task in
             restore([task.id])
             newTitle = ""
         })
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 6)
         .zIndex(1)   // the suggestions float over the list below
-
-        PriorityKey()
-            .padding(.horizontal, 18)
-            .padding(.top, 6)
-            .padding(.bottom, 4)
 
         let stale = staleToOffer
         if !stale.isEmpty {
@@ -286,15 +366,14 @@ struct TasksView: View {
     @ViewBuilder
     private var archiveScreen: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label("Archive", systemImage: "archivebox")
-                .font(.title2.weight(.semibold))
-                .labelStyle(GreetingLabelStyle())
+            Text("Archive")
+                .font(.system(.title, design: .serif))
             Text("Parked and finished tasks wait here. Restore one and it's back on your list, open.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
         .padding(.top, 14)
         .padding(.bottom, 10)
 
@@ -322,12 +401,11 @@ struct TasksView: View {
                     .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius)
-            .stroke(searchFocused ? Color.accentColor.opacity(0.6) : Theme.cardStroke))
-        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(searchFocused ? Theme.accent.opacity(0.7) : Theme.hairline).frame(height: 1)
+        }
+        .padding(.horizontal, 20)
         .padding(.bottom, 8)
 
         if archiveResults.isEmpty {
@@ -348,15 +426,8 @@ struct TasksView: View {
             ForEach(archiveResults) { task in
                 ArchiveRow(task: task, onRestore: { restore([task.id]) })
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12))
-                    .listRowBackground(
-                        RoundedRectangle(cornerRadius: Theme.cardRadius)
-                            .fill(archiveSelection.contains(task.id) ? Color.accentColor.opacity(0.14) : Theme.card)
-                            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius)
-                                .stroke(archiveSelection.contains(task.id) ? Color.accentColor.opacity(0.5) : Theme.cardStroke))
-                            .padding(.vertical, 3)
-                            .padding(.horizontal, 12)
-                    )
+                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                    .listRowBackground(RowBackground(selected: archiveSelection.contains(task.id)))
             }
         }
         .listStyle(.plain)
@@ -451,17 +522,11 @@ struct TasksView: View {
                         onRename: { beginEdit(task.id) },
                         onTagTap: { tag in tagFilter.toggle(tag) },
                         onArchive: { archive([task.id]) },
+                        onEditNote: { beginNote(task) },
                         editor: editingID == task.id ? AnyView(editor) : nil)
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12))
-                    .listRowBackground(
-                        RoundedRectangle(cornerRadius: Theme.cardRadius)
-                            .fill(selection.contains(task.id) ? Color.accentColor.opacity(0.14) : Theme.card)
-                            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius)
-                                .stroke(selection.contains(task.id) ? Color.accentColor.opacity(0.5) : Theme.cardStroke))
-                            .padding(.vertical, 3)
-                            .padding(.horizontal, 12)
-                    )
+                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                    .listRowBackground(RowBackground(selected: selection.contains(task.id)))
             }
         }
         .listStyle(.plain)
@@ -473,6 +538,7 @@ struct TasksView: View {
             } else if !ids.isEmpty {
                 Button("Tick or Untick \(ids.count) Tasks") { toggle(ids) }
                 Button("Archive \(ids.count) Tasks") { archive(ids) }
+                Menu("Snooze \(ids.count) Tasks") { snoozeMenu(ids) }
                 Button("Delete \(ids.count) Tasks", role: .destructive) { store.delete(ids) }
             }
         } primaryAction: { ids in
@@ -506,8 +572,7 @@ struct TasksView: View {
             return .handled
         }
         .onKeyPress(.escape) {
-            guard editingID == nil, tagFilter.isActive else { return .ignored }
-            tagFilter.clear()
+            guard editingID == nil, clearOneFilter() else { return .ignored }
             return .handled
         }
     }
@@ -526,6 +591,31 @@ struct TasksView: View {
         editText = task.title
         editingID = id
         DispatchQueue.main.async { editFocused = true }
+    }
+
+    private func beginNote(_ task: TaskItem) {
+        noteText = task.notes ?? ""
+        noteTarget = task
+    }
+
+    private func snooze(_ ids: Set<UUID>, until day: Date) {
+        withAnimation(motion) { store.snooze(ids, until: day) }
+    }
+
+    /// Tomorrow, next Monday, the 1st of next month, or a picked day.
+    @ViewBuilder
+    private func snoozeMenu(_ ids: Set<UUID>) -> some View {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: today)!
+        let monday = cal.nextDate(after: today, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime)!
+        let month = cal.date(from: cal.dateComponents([.year, .month], from: cal.date(byAdding: .month, value: 1, to: today)!))!
+        Button("Tomorrow") { snooze(ids, until: tomorrow) }
+        Button("Next Week (\(monday.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))))") { snooze(ids, until: monday) }
+        Button("Next Month (\(month.formatted(.dateTime.day().month(.abbreviated))))") { snooze(ids, until: month) }
+        if ids.count == 1, let task = store.tasks.first(where: { $0.id == ids.first }) {
+            Button("Pick a Date…") { snoozeTarget = task }
+        }
     }
 
     private func commitEdit() {
@@ -565,6 +655,17 @@ struct TasksView: View {
                 Button("Remove Deadline") { store.setDeadline(nil, for: task.id) }
             }
         }
+        Menu("Repeat") {
+            Picker("Repeat", selection: Binding(
+                get: { task.repeatRule },
+                set: { store.setRepeat($0, for: task.id) }
+            )) {
+                Text("Never").tag(Repeat?.none)
+                ForEach(Repeat.allCases) { rule in Text(rule.name).tag(Repeat?.some(rule)) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        }
         Menu("Tags") {
             ForEach(store.tags, id: \.self) { name in
                 Toggle(name, isOn: Binding(
@@ -575,7 +676,11 @@ struct TasksView: View {
             Divider()
             Button("New Tag…") { tagTarget = task }
         }
+        Button(task.notes == nil ? "Add Note…" : "Edit Note…") { beginNote(task) }
         Divider()
+        if !task.isDone {
+            Menu("Snooze") { snoozeMenu([task.id]) }
+        }
         Button("Archive") { archive([task.id]) }
         Button("Delete", role: .destructive) { store.delete(task.id) }
     }
@@ -587,7 +692,7 @@ struct TagChips: View {
     var onTap: ((String) -> Void)?
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
             ForEach(tags, id: \.self) { tag in
                 if let onTap {
                     Button { onTap(tag) } label: { chip(tag) }
@@ -606,9 +711,6 @@ struct TagChips: View {
         Text(tag)
             .font(.caption)
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(Color.secondary.opacity(0.12), in: Capsule())
             .lineLimit(1)
     }
 }
@@ -631,12 +733,12 @@ struct FilterToken: View {
             .accessibilityLabel("Remove \(tag) filter")
         }
         .font(.callout.weight(.medium))
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(Theme.accent)
         .padding(.leading, 8)
         .padding(.trailing, 4)
         .padding(.vertical, 2)
-        .background(Color.accentColor.opacity(0.12), in: Capsule())
-        .overlay(Capsule().stroke(Color.accentColor.opacity(0.35)))
+        .background(Theme.accent.opacity(0.12), in: Capsule())
+        .overlay(Capsule().stroke(Theme.accent.opacity(0.35)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Showing only \(tag) tasks")
         .accessibilityAction(named: "Show All Tasks", onRemove)
@@ -650,35 +752,53 @@ struct TaskRow: View {
     var onRename: (() -> Void)?
     var onTagTap: ((String) -> Void)?
     var onArchive: (() -> Void)?
+    var onEditNote: (() -> Void)?
     /// Shown instead of the title while renaming.
     var editor: AnyView?
     /// True once the pointer has rested on the row briefly (so sweeping past doesn't flicker).
     @State private var hoverSettled = false
     @State private var hoverTask: Task<Void, Never>?
+    /// Whether the note shows in full or as its first line.
+    @State private var noteOpen = false
 
     private var showsClaude: Bool {
         !task.isDone && task.link == nil && editor == nil && (isSelected || hoverSettled)
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            PriorityBar(priority: task.isDone ? .none : task.priority)
+                .frame(height: 16)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             Button(action: onToggle) {
                 Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(circleColor)
+                    .foregroundStyle(task.isDone ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                     .imageScale(.large)
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.bounce, value: task.isDone)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(task.isDone ? "Mark not done" : "Mark done")
-            .accessibilityValue(task.priority == .none ? "" : "\(task.priority.name) priority")
-            .help(task.priority == .none ? "No priority" : "\(task.priority.name) priority")
+            .help(task.repeatRule == nil ? "Tick it off" : "Tick it off; it comes back \(task.repeatRule!.name.lowercased())")
 
             VStack(alignment: .leading, spacing: 3) {
                 if let editor {
                     editor
                 } else {
                     title
+                }
+                if let notes = task.notes, editor == nil {
+                    Button { noteOpen.toggle() } label: {
+                        Text(noteOpen ? notes : notes.components(separatedBy: .newlines).first ?? notes)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(noteOpen ? nil : 1)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .help(noteOpen ? "Fold the note (right-click \u{25B8} Edit Note\u{2026} to change it)" : "Show the whole note")
+                    .contextMenu { if let onEditNote { Button("Edit Note…", action: onEditNote) } }
                 }
                 if let link = task.link {
                     Link(destination: link) {
@@ -696,19 +816,26 @@ struct TaskRow: View {
                     .transition(.opacity)
                 }
             }
-            if task.deadline != nil || !task.tags.isEmpty {
-                Spacer(minLength: 8)
-            }
-            if let deadline = task.deadline {
-                DeadlineLabel(deadline: deadline, isDone: task.isDone)
-            }
-            if !task.tags.isEmpty {
-                TagChips(tags: task.tags, onTap: onTagTap)
+            Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                if !task.tags.isEmpty {
+                    TagChips(tags: task.tags, onTap: onTagTap)
+                }
+                if let rule = task.repeatRule {
+                    Image(systemName: "repeat")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .help("Repeats \(rule.name.lowercased())")
+                        .accessibilityLabel("Repeats \(rule.name.lowercased())")
+                }
+                if let deadline = task.deadline {
+                    DeadlineLabel(deadline: deadline, isDone: task.isDone)
+                }
             }
         }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 4)
-        // VoiceOver reads one card as "Title, Not done. High priority. Tags: …", with the
+        .padding(.vertical, 9)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+        // VoiceOver reads one row as "Title, Not done. High priority. Tags: …", with the
         // circle, rename, link and tag clicks as actions. While renaming, the field stays reachable.
         .accessibilityElement(children: editor == nil ? .ignore : .contain)
         .accessibilityLabel(task.title)
@@ -717,6 +844,7 @@ struct TaskRow: View {
         .accessibilityAction(named: task.isDone ? "Mark Not Done" : "Mark Done") { onToggle() }
         .accessibilityActions {
             if let onRename { Button("Rename", action: onRename) }
+            if let onEditNote { Button(task.notes == nil ? "Add Note" : "Edit Note", action: onEditNote) }
             if let onArchive { Button("Archive", action: onArchive) }
             if let link = task.link {
                 Button(NextStep.linkLabel(link)) { NSWorkspace.shared.open(link) }
@@ -730,6 +858,7 @@ struct TaskRow: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: showsClaude)
+        .animation(.easeOut(duration: 0.2), value: noteOpen)
         .onHover { inside in
             hoverTask?.cancel()
             if inside {
@@ -743,7 +872,7 @@ struct TaskRow: View {
         }
     }
 
-    /// What VoiceOver says after the title: done state, priority, tags, deadline and next step.
+    /// What VoiceOver says after the title: done state, priority, tags, deadline, repeat, note and next step.
     static func accessibilityValue(for task: TaskItem, now: Date = Date(), calendar: Calendar = .current) -> String {
         var parts = [task.isDone ? "Done" : "Not done",
                      task.priority == .none ? "No priority" : "\(task.priority.name) priority"]
@@ -751,6 +880,8 @@ struct TaskRow: View {
         if let deadline = task.deadline {
             parts.append(DeadlineLabel.spokenText(for: deadline, isDone: task.isDone, now: now, calendar: calendar))
         }
+        if let rule = task.repeatRule { parts.append("Repeats \(rule.name.lowercased())") }
+        if let notes = task.notes { parts.append("Note: \(notes)") }
         if let link = task.link { parts.append("Next step: \(NextStep.linkLabel(link))") }
         return parts.joined(separator: ". ")
     }
@@ -760,111 +891,186 @@ struct TaskRow: View {
             .strikethrough(task.isDone)
             .foregroundStyle(task.isDone ? .secondary : .primary)
     }
-
-    private var circleColor: Color {
-        task.priority == .none && task.isDone ? .accentColor : task.priority.color
-    }
 }
 
 extension Priority {
+    /// Colour only where it means something: terracotta for High, the accent blue for Medium,
+    /// a pale blue for Low, and nothing for None.
     var color: Color {
         switch self {
-        case .high: .red
-        case .medium: .orange
-        case .low: .blue
+        case .high: Theme.terracotta
+        case .medium: Theme.accent
+        case .low: Theme.accent.opacity(0.35)
         case .none: .secondary
         }
     }
 }
 
-/// One-line key explaining the circle colors.
-struct PriorityKey: View {
+/// A thin bar at a row's left edge showing its priority (empty for None), with a hover label.
+struct PriorityBar: View {
+    let priority: Priority
+
     var body: some View {
-        HStack(spacing: 12) {
-            ForEach(Priority.allCases.reversed()) { p in
-                HStack(spacing: 4) {
-                    Circle().fill(p.color).frame(width: 8, height: 8)
-                    Text(p.name)
-                }
-            }
-            Spacer()
-        }
-        .font(.caption)
-        .foregroundStyle(.tertiary)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Circle colors: red High, orange Medium, blue Low, grey None")
+        RoundedRectangle(cornerRadius: 1.5)
+            .fill(priority == .none ? Color.clear : priority.color)
+            .frame(width: 3)
+            .help(priority == .none ? "" : "\(priority.name) priority")
+            .accessibilityHidden(true)
     }
 }
 
-/// "Good morning" plus a friendly progress line and a small ring.
-struct GreetingHeader: View {
+/// A row's background: clear, or a soft accent wash when selected.
+struct RowBackground: View {
+    let selected: Bool
+
+    var body: some View {
+        Rectangle().fill(selected ? Theme.accent.opacity(0.10) : Color.clear)
+    }
+}
+
+/// The list's heading: today's date in the serif, then "Good morning · 2 of 9 done", and a search button.
+struct EditorialHeader: View {
     let done: Int
     let total: Int
+    var onSearch: () -> Void = {}
 
-    private var greeting: (text: String, symbol: String) {
+    private var greeting: String {
         switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: ("Good morning", "sun.horizon")
-        case 12..<17: ("Good afternoon", "sun.max")
-        case 17..<22: ("Good evening", "sun.haze")
-        default: ("Hello, night owl", "moon.stars")
+        case 5..<12: "Good morning"
+        case 12..<17: "Good afternoon"
+        case 17..<22: "Good evening"
+        default: "Hello, night owl"
         }
     }
 
     private var progressLine: String {
         switch (done, total) {
-        case (_, 0): "Nothing on your list yet."
-        case (0, _): "\(total) to go. Let's get started."
-        case let (d, t) where d == t: "All \(t) done. Lovely."
-        case let (d, t): "\(d) of \(t) done. Nice going."
+        case (_, 0): "nothing on your list yet"
+        case (0, _): "\(total) to go"
+        case let (d, t) where d == t: "all \(t) done"
+        case let (d, t): "\(d) of \(t) done"
         }
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Label(greeting.text, systemImage: greeting.symbol)
-                    .font(.title2.weight(.semibold))
-                    .labelStyle(GreetingLabelStyle())
-                Text(progressLine)
+                Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(.system(size: 24, weight: .regular, design: .serif))
+                Text("\(greeting) · \(progressLine)")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if total > 0 {
-                ProgressRing(fraction: Double(done) / Double(total))
-                    .frame(width: 34, height: 34)
-                    .accessibilityLabel("\(done) of \(total) done")
-            }
+            Button(action: onSearch) { Image(systemName: "magnifyingglass") }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .help("Search the list (⌘F)")
+                .accessibilityLabel("Search")
         }
+        .accessibilityElement(children: .contain)
     }
 }
 
-private struct GreetingLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon.foregroundStyle(.orange)
-            configuration.title
-        }
-    }
-}
-
-struct ProgressRing: View {
-    let fraction: Double
+/// What needs you today: a quiet block with counts, the first few titles, "Show just these",
+/// "Plan my day" and ×. Closing it hides it until tomorrow.
+struct MorningBrief: View {
+    let tasks: [TaskItem]
+    let focused: Bool
+    let onFocus: () -> Void
+    let onPlan: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
-        ZStack {
-            Circle().stroke(Theme.cardStroke, lineWidth: 5)
-            Circle()
-                .trim(from: 0, to: fraction)
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.spring(duration: 0.5), value: fraction)
-            if fraction >= 1 {
-                Image(systemName: "checkmark")
-                    .font(.caption.bold())
-                    .foregroundStyle(Color.accentColor)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Needs you today").font(.system(.headline, design: .serif))
+                Text(Brief.summary(tasks)).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(action: onClose) { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.tertiary)
+                    .help("Hide until tomorrow")
+                    .accessibilityLabel("Hide the brief until tomorrow")
+            }
+            Text(StaleTasks.summary(tasks.map(\.title), shown: 3))
+                .font(.callout)
+                .lineLimit(2)
+            HStack(spacing: 14) {
+                Button(focused ? "Show everything" : "Show just these", action: onFocus)
+                    .help(focused ? "Back to the whole list (Esc)" : "Only overdue, due today and High priority tasks")
+                Button(action: onPlan) { Label("Plan my day with Claude", systemImage: "sparkle") }
+                    .help("Opens a new Claude chat with your open tasks typed in (no notes). Nothing is sent until you press send (⇧⌘P).")
+            }
+            .buttonStyle(.borderless)
+            .font(.callout)
+            .foregroundStyle(Theme.accent)
+        }
+        .padding(12)
+        .background(Theme.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The ⌘F field above the list: ↓ goes into the results, Esc clears and closes it.
+struct SearchField: View {
+    @Binding var text: String
+    var focused: FocusState<Bool>.Binding
+    let prompt: String
+    var onDown: () -> Void = {}
+    var onEscape: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(prompt, text: $text)
+                .textFieldStyle(.plain)
+                .focused(focused)
+                .onKeyPress(.downArrow) { onDown(); return .handled }
+                .onKeyPress(.escape) { onEscape(); return .handled }
+            Button(action: onEscape) { Image(systemName: "xmark.circle.fill") }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tertiary)
+                .accessibilityLabel("Close search")
+                .help("Close search (Esc)")
+        }
+        .padding(.vertical, 6)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(focused.wrappedValue ? Theme.accent.opacity(0.7) : Theme.hairline).frame(height: 1)
+        }
+    }
+}
+
+/// A sheet for writing a task's note. Blank removes it.
+struct NoteEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    @Binding var text: String
+    let onSave: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Note for \u{201C}\(title)\u{201D}").font(.system(.headline, design: .serif))
+            TextEditor(text: $text)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.hairline))
+                .frame(minHeight: 120)
+            Text("Shows as one grey line under the task; click it to read the rest. Stays on this Mac.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") { onSave(); dismiss() }
+                    .keyboardShortcut(.return, modifiers: .command)
             }
         }
+        .padding(20)
+        .frame(width: 360)
     }
 }
 
@@ -913,10 +1119,10 @@ struct AddTaskField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "plus.circle.fill")
-                .foregroundStyle(Color.accentColor)
-                .imageScale(.large)
-            TextField("Add a task  (#tag  !priority  @day  link)", text: $text)
+            Image(systemName: "plus")
+                .foregroundStyle(Theme.accent)
+                .frame(width: 13)
+            TextField("Add a task  (#tag  !priority  @day  @daily  link)", text: $text)
                 .textFieldStyle(.plain)
                 .focused(focused)
                 .onSubmit(onSubmit)
@@ -967,12 +1173,11 @@ struct AddTaskField: View {
                     restoreHighlight = nil
                 }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius)
-            .stroke(focused.wrappedValue ? Color.accentColor.opacity(0.6) : Theme.cardStroke))
-        .help("Add #tag to tag it (a new #name makes a new tag), !, !! or !!! for Low, Medium or High priority, @today, @fri or @oct30 for a deadline, and paste a link to make it the next step")
+        .padding(.vertical, 8)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(focused.wrappedValue ? Theme.accent.opacity(0.7) : Theme.hairline).frame(height: 1)
+        }
+        .help("#tag tags it (a new #name makes a new tag). !, !! or !!! set Low, Medium or High priority, shown as a pale blue, blue or terracotta bar. @today, @fri or @oct30 set a deadline; @daily, @weekdays, @weekly or @monthly make it repeat. A pasted link becomes the next step.")
         .overlay(alignment: .bottomLeading) {
             // A zero-height anchor on the field's bottom edge, so the list hangs below it.
             Color.clear.frame(height: 0).overlay(alignment: .topLeading) {
@@ -980,7 +1185,7 @@ struct AddTaskField: View {
                     TagSuggestions(tags: suggestions, counts: TagAutocomplete.useCounts(in: tasks),
                                    highlighted: min(highlighted, suggestions.count - 1), onPick: accept)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, 30)
+                        .padding(.leading, 21)
                         .padding(.top, 4)
                 } else if !restoreMatches.isEmpty {
                     RestoreSuggestions(tasks: restoreMatches, highlighted: restoreHighlight) { task in
@@ -988,7 +1193,7 @@ struct AddTaskField: View {
                         onRestore(task)
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 30)
+                    .padding(.leading, 21)
                     .padding(.top, 4)
                 }
             }
@@ -1023,7 +1228,7 @@ struct TagSuggestions: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
-                    .background(index == highlighted ? Color.accentColor.opacity(0.18) : .clear,
+                    .background(index == highlighted ? Theme.accent.opacity(0.18) : .clear,
                                 in: RoundedRectangle(cornerRadius: 5))
                 }
                 .buttonStyle(.plain)
@@ -1059,9 +1264,9 @@ struct EmptyState: View {
             Spacer()
             Image(systemName: symbol)
                 .font(.system(size: 40, weight: .light))
-                .foregroundStyle(.orange.opacity(0.8))
+                .foregroundStyle(Theme.terracotta.opacity(0.75))
                 .symbolEffect(.pulse, options: .nonRepeating)
-            Text(title).font(.title3.weight(.semibold))
+            Text(title).font(.system(.title3, design: .serif))
             Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -1103,7 +1308,7 @@ struct DeadlineLabel: View {
         Label(Self.text(for: deadline), systemImage: isOverdue ? "exclamationmark.circle" : "calendar")
             .labelStyle(DeadlineLabelStyle())
             .font(.caption.weight(isOverdue || isToday ? .semibold : .regular))
-            .foregroundStyle(isDone ? AnyShapeStyle(.tertiary) : isOverdue ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+            .foregroundStyle(isDone ? AnyShapeStyle(.tertiary) : isOverdue ? AnyShapeStyle(Theme.terracotta) : AnyShapeStyle(.secondary))
             .help("Due \(deadline.formatted(date: .complete, time: .omitted))")
             .accessibilityLabel(Self.spokenText(for: deadline, isDone: isDone))
     }
@@ -1117,31 +1322,43 @@ private struct DeadlineLabelStyle: LabelStyle {
 
 /// A small sheet with a calendar for choosing a deadline.
 struct DeadlinePicker: View {
+    enum Purpose { case deadline, snooze }
     @Environment(\.dismiss) private var dismiss
     let task: TaskItem
+    var purpose = Purpose.deadline
     let onSave: (Date?) -> Void
     @State private var date: Date
 
-    init(task: TaskItem, onSave: @escaping (Date?) -> Void) {
+    init(task: TaskItem, purpose: Purpose = .deadline, onSave: @escaping (Date?) -> Void) {
         self.task = task
+        self.purpose = purpose
         self.onSave = onSave
-        _date = State(initialValue: task.deadline ?? Calendar.current.startOfDay(for: Date()))
+        let today = Calendar.current.startOfDay(for: Date())
+        _date = State(initialValue: purpose == .snooze ? Calendar.current.date(byAdding: .day, value: 1, to: today)!
+                                                         : task.deadline ?? today)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Deadline for \u{201C}\(task.title)\u{201D}").font(.headline)
-            DatePicker("Deadline", selection: $date, displayedComponents: .date)
+            Text(purpose == .snooze ? "Snooze \u{201C}\(task.title)\u{201D} until" : "Deadline for \u{201C}\(task.title)\u{201D}")
+                .font(.system(.headline, design: .serif))
+            if purpose == .snooze {
+                Text("It waits in the archive and comes back onto your list that morning.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            DatePicker("Day", selection: $date,
+                       in: (purpose == .snooze ? Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date()))! : .distantPast)...,
+                       displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
             HStack {
-                if task.deadline != nil {
+                if purpose == .deadline, task.deadline != nil {
                     Button("Remove Deadline") { onSave(nil); dismiss() }
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Set Deadline") { onSave(date); dismiss() }
+                Button(purpose == .snooze ? "Snooze" : "Set Deadline") { onSave(date); dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -1177,13 +1394,58 @@ enum NextStep {
         parts.queryItems = [URLQueryItem(name: "q", value: prompt)]
         return parts.url!
     }
+
+    /// A new Claude chat with today's plan request (see `Brief.planPrompt`) typed in, not sent.
+    static func planURL(for tasks: [TaskItem], inApp: Bool = claudeAppInstalled, now: Date = Date()) -> URL {
+        var parts = URLComponents(string: inApp ? "claude://claude.ai/new" : "https://claude.ai/new")!
+        parts.queryItems = [URLQueryItem(name: "q", value: Brief.planPrompt(tasks, now: now))]
+        return parts.url!
+    }
+}
+
+/// The once-per-launch reveal: the app icon springs in, then the window's content eases up into place.
+/// About 0.7 s, never blocks clicks or typing, and a plain fade when Reduce Motion is on.
+private struct OpeningAnimation: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MainActor static var played = false
+    @State private var phase = OpeningAnimation.played ? 2 : 0
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(phase >= 1 ? 1 : 0)
+            .offset(y: phase >= 1 || reduceMotion ? 0 : 10)
+            .overlay {
+                if phase < 2 {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 72, height: 72)
+                        .scaleEffect(phase == 0 && !reduceMotion ? 0.6 : 1)
+                        .opacity(phase == 0 ? 0 : 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .onAppear {
+                guard !Self.played else { return }
+                Self.played = true
+                // Icon in (spring), then content up while the icon fades out.
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0.35)) { phase = 1 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.2 : 0.4)) {
+                    withAnimation(.easeOut(duration: 0.3)) { phase = 2 }
+                }
+            }
+    }
+}
+
+extension View {
+    func openingAnimation() -> some View { modifier(OpeningAnimation()) }
 }
 
 private extension View {
     func nextStepStyle() -> some View {
         font(.caption)
             .labelStyle(NextStepLabelStyle())
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(Theme.accent)
             .buttonStyle(.plain)
     }
 }

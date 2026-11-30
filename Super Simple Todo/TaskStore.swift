@@ -74,9 +74,11 @@ final class TaskStore: ObservableObject {
         let parsed = Self.parse(Self.flatten(title))
         guard !parsed.title.isEmpty else { return }
         change("Add Task") {
+            // A repeating task with no day given is due today.
+            let deadline = parsed.deadline ?? (parsed.repeatRule == nil ? nil : Calendar.current.startOfDay(for: Date()))
             let task = TaskItem(title: parsed.title, priority: parsed.priority,
                                 tags: parsed.tags.compactMap { ensureTag(Self.tagName(fromTag: $0)) }.uniqued(),
-                                deadline: parsed.deadline, link: parsed.link)
+                                deadline: deadline, link: parsed.link, repeatRule: parsed.repeatRule)
             tasks.append(task)
             log(.added, task)
         }
@@ -91,13 +93,19 @@ final class TaskStore: ObservableObject {
         let samePriority = parsed.priority == .none || parsed.priority == tasks[i].priority
         let sameDeadline = parsed.deadline == nil || parsed.deadline == tasks[i].deadline
         let sameLink = parsed.link == nil || parsed.link == tasks[i].link
+        let sameRepeat = parsed.repeatRule == nil || parsed.repeatRule == tasks[i].repeatRule
         guard parsed.title != tasks[i].title || !newTags.isEmpty || !samePriority || !sameDeadline || !sameLink
+                || !sameRepeat
         else { return }
         change("Edit Task") {
             tasks[i].title = parsed.title
             tasks[i].touchedAt = Date()
             if let deadline = parsed.deadline { tasks[i].deadline = deadline }
             if let link = parsed.link { tasks[i].link = link }
+            if let rule = parsed.repeatRule {
+                tasks[i].repeatRule = rule
+                if tasks[i].deadline == nil { tasks[i].deadline = Calendar.current.startOfDay(for: Date()) }
+            }
             for name in newTags.compactMap(ensureTag) where !tasks[i].tags.contains(name) {
                 tasks[i].tags.append(name)
             }
@@ -168,16 +176,44 @@ final class TaskStore: ObservableObject {
     }
 
     /// Ticks or unticks tasks. If any of them is open, all become done; otherwise all reopen.
-    func toggle(_ ids: Set<UUID>) {
+    /// A repeating task is logged as completed and comes straight back, open, due on its next day.
+    func toggle(_ ids: Set<UUID>, now: Date = Date(), calendar: Calendar = .current) {
         let indices = tasks.indices.filter { ids.contains(tasks[$0].id) }
         guard !indices.isEmpty else { return }
         let markDone = indices.contains { !tasks[$0].isDone }
         change(markDone ? "Complete" : "Untick") {
             for i in indices where tasks[i].isDone != markDone {
+                tasks[i].touchedAt = now
+                if markDone, let rule = tasks[i].repeatRule {
+                    log(.completed, tasks[i])
+                    tasks[i].deadline = rule.nextDeadline(from: tasks[i].deadline, now: now, calendar: calendar)
+                    continue
+                }
                 tasks[i].isDone = markDone
-                tasks[i].touchedAt = Date()
                 log(markDone ? .completed : .uncompleted, tasks[i])
             }
+        }
+    }
+
+    /// Makes a task repeat (or stop repeating). A repeating task needs a day, so it gets today if it has none.
+    func setRepeat(_ rule: Repeat?, for id: UUID, calendar: Calendar = .current) {
+        guard let i = tasks.firstIndex(where: { $0.id == id }), tasks[i].repeatRule != rule else { return }
+        change(rule == nil ? "Stop Repeating" : "Repeat") {
+            tasks[i].repeatRule = rule
+            tasks[i].touchedAt = Date()
+            if rule != nil, tasks[i].deadline == nil { tasks[i].deadline = calendar.startOfDay(for: Date()) }
+        }
+    }
+
+    /// Sets or clears a task's note. Blank text removes it.
+    func setNotes(_ text: String, for id: UUID) {
+        guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let notes = trimmed.isEmpty ? nil : trimmed
+        guard tasks[i].notes != notes else { return }
+        change(notes == nil ? "Remove Note" : "Edit Note") {
+            tasks[i].notes = notes
+            tasks[i].touchedAt = Date()
         }
     }
 
@@ -206,7 +242,49 @@ final class TaskStore: ObservableObject {
         let indices = tasks.indices.filter { ids.contains(tasks[$0].id) && !tasks[$0].isArchived }
         guard !indices.isEmpty else { return }
         change(actionName ?? (indices.count == 1 ? "Archive Task" : "Archive Tasks")) {
-            for i in indices { tasks[i].archivedAt = now }
+            for i in indices {
+                tasks[i].archivedAt = now
+                tasks[i].snoozedUntil = nil
+            }
+        }
+    }
+
+    /// Archives tasks until a day, when `wakeSnoozed` brings them back onto the list by itself.
+    func snooze(_ ids: Set<UUID>, until day: Date, now: Date = Date(), calendar: Calendar = .current) {
+        let until = calendar.startOfDay(for: day)
+        let indices = tasks.indices.filter { ids.contains(tasks[$0].id) && !tasks[$0].isDone }
+        guard !indices.isEmpty, until > calendar.startOfDay(for: now) else { return }
+        change(indices.count == 1 ? "Snooze Task" : "Snooze Tasks") {
+            for i in indices {
+                tasks[i].archivedAt = tasks[i].archivedAt ?? now
+                tasks[i].snoozedUntil = until
+            }
+        }
+    }
+
+    /// Brings back snoozed tasks whose day has come. Not an undo step (you didn't do it) and not
+    /// logged in Activity. Returns how many came back.
+    @discardableResult
+    func wakeSnoozed(now: Date = Date(), calendar: Calendar = .current) -> Int {
+        let today = calendar.startOfDay(for: now)
+        let indices = tasks.indices.filter { tasks[$0].isArchived && (tasks[$0].snoozedUntil.map { $0 <= today } ?? false) }
+        guard !indices.isEmpty else { return 0 }
+        for i in indices {
+            tasks[i].archivedAt = nil
+            tasks[i].snoozedUntil = nil
+            tasks[i].touchedAt = now
+        }
+        save()
+        return indices.count
+    }
+
+    /// Deletes every task, tag and history entry (Settings ▸ Your Data). ⌘Z in the main window brings them back.
+    func deleteAll() {
+        guard !tasks.isEmpty || !events.isEmpty || !tags.isEmpty else { return }
+        change("Delete All Data") {
+            tasks = []
+            events = []
+            tags = []
         }
     }
 
@@ -218,6 +296,7 @@ final class TaskStore: ObservableObject {
         change(indices.count == 1 ? "Restore Task" : "Restore Tasks") {
             for i in indices {
                 tasks[i].archivedAt = nil
+                tasks[i].snoozedUntil = nil
                 tasks[i].touchedAt = now
                 if tasks[i].isDone {
                     tasks[i].isDone = false
@@ -361,12 +440,13 @@ final class TaskStore: ObservableObject {
     /// and a deadline ("@" followed by a day `parseDay` understands). Anything else, including an "@"
     /// word that isn't a day, stays in the title. If nothing but markers was typed, the text is the title.
     static func parse(_ text: String, now: Date = Date(), calendar: Calendar = .current)
-        -> (title: String, priority: Priority, tags: [String], deadline: Date?, link: URL?) {
+        -> (title: String, priority: Priority, tags: [String], deadline: Date?, link: URL?, repeatRule: Repeat?) {
         var words: [Substring] = []
         var priority = Priority.none
         var tags: [String] = []
         var deadline: Date?
         var link: URL?
+        var repeatRule: Repeat?
         for word in text.split(separator: " ") {
             if link == nil, let url = webAddress(String(word), requireMarker: true) {
                 link = url
@@ -376,14 +456,16 @@ final class TaskStore: ObservableObject {
                 priority = Priority(rawValue: word.count)!
             } else if word.first == "#", word.dropFirst().first?.isLetter == true {
                 tags.append(String(word.dropFirst()))
+            } else if word.first == "@", let rule = Repeat(rawValue: word.dropFirst().lowercased()) {
+                repeatRule = rule
             } else if word.first == "@", let day = parseDay(String(word.dropFirst()), now: now, calendar: calendar) {
                 deadline = day
             } else {
                 words.append(word)
             }
         }
-        if words.isEmpty { return (text, .none, [], nil, nil) }
-        return (words.joined(separator: " "), priority, tags, deadline, link)
+        if words.isEmpty { return (text, .none, [], nil, nil, nil) }
+        return (words.joined(separator: " "), priority, tags, deadline, link, repeatRule)
     }
 
     /// A web address from text: "https://…", "http://…" or "www.…" (and, when `requireMarker` is false,

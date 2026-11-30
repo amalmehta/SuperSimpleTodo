@@ -7,11 +7,63 @@ struct SettingsView: View {
     @State private var renaming: String?
     @State private var renameText = ""
     @State private var confirmClear = false
+    @State private var confirmDeleteAll = false
+    @AppStorage(Prefs.remindersOn) private var remindersOn = false
+    @AppStorage(Prefs.reminderMinutes) private var reminderMinutes = Prefs.defaultReminderMinutes
+    @AppStorage(Prefs.showMenuBar) private var showMenuBar = true
+    @AppStorage(Prefs.quickAddHotKey) private var quickAddHotKey = true
+    /// Shown when macOS has notifications turned off for the app.
+    @State private var notificationsBlocked = false
+
+    /// The reminder time as a date today, for the time picker.
+    private var reminderTime: Binding<Date> {
+        Binding(get: {
+            Calendar.current.date(byAdding: .minute, value: reminderMinutes, to: Calendar.current.startOfDay(for: Date()))!
+        }, set: { date in
+            let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+            reminderMinutes = (c.hour ?? 9) * 60 + (c.minute ?? 0)
+        })
+    }
 
     var body: some View {
         Form {
             Section {
                 Toggle("Hide done tasks", isOn: $hideDoneTasks)
+            }
+            Section {
+                Toggle("Remind me about deadlines", isOn: $remindersOn)
+                    .onChange(of: remindersOn) { _, on in
+                        guard on else { return }
+                        Task {
+                            let allowed = await Reminders.requestPermission()
+                            notificationsBlocked = !allowed
+                            if !allowed { remindersOn = false }
+                        }
+                    }
+                if remindersOn {
+                    DatePicker("Every day at", selection: reminderTime, displayedComponents: .hourAndMinute)
+                }
+                if notificationsBlocked {
+                    Text("Notifications are off for Super Simple Todo. Turn them on in System Settings \u{25B8} Notifications, then try again.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.terracotta)
+                }
+            } header: {
+                Text("Reminders")
+            } footer: {
+                Text("One notification a day, only when something is due or overdue, e.g. \u{201C}2 due today \u{00B7} 1 overdue: Pay rent, Run 5k and 1 more\u{201D}. It's worked out on this Mac for the next 7 days; open the app at least once a week to keep it going.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Show in the menu bar", isOn: $showMenuBar)
+                Toggle("Quick Add from any app with \u{2303}\u{2325}Space", isOn: $quickAddHotKey)
+            } header: {
+                Text("Menu Bar and Quick Add")
+            } footer: {
+                Text("The menu bar icon opens a small panel to add a task and tick off what needs you today. \u{2303}\u{2325}Space opens a floating add field over whatever you're doing.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section {
                 List {
@@ -69,6 +121,27 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Stored only on this Mac, in your Library folder:", systemImage: "lock")
+                    Text("Tasks.json (\(store.tasks.count) tasks, with notes), Tags.json (\(store.tags.count) tags) and Activity.json (\(store.events.count) actions).")
+                        .foregroundStyle(.secondary)
+                    Text("Nothing is sent anywhere by the app: no account, no analytics, no network. Ask Claude and Plan my day open Claude with task titles typed in (never notes); you choose whether to press send. Reminders are scheduled by macOS on this Mac.")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([TaskStore.defaultFileURL])
+                    }
+                    Button("Export…") { BackupPanels.export(store) }
+                    Spacer()
+                    Button("Delete All Data…", role: .destructive) { confirmDeleteAll = true }
+                }
+            } header: {
+                Text("Your Data")
+            }
             Section("Keyboard Shortcuts") {
                 ForEach(ShortcutGuide.all, id: \.keys) { shortcut in
                     LabeledContent(shortcut.action) {
@@ -80,6 +153,11 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .confirmationDialog("Delete all your data?", isPresented: $confirmDeleteAll) {
+            Button("Delete Everything", role: .destructive) { store.deleteAll() }
+        } message: {
+            Text("This deletes every task (archived ones too), tag and history entry from this Mac. Export first if you want a copy. Until you quit, \u{2318}Z in the main window brings it back.")
+        }
         .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { store.clearHistory() }
         } message: {
@@ -90,7 +168,7 @@ struct SettingsView: View {
 
     /// Key symbols spelled out for VoiceOver ("⇧⌘⌫" → "Shift Command Delete").
     static func spoken(_ keys: String) -> String {
-        let names: [Character: String] = ["⌘": "Command ", "⇧": "Shift ", "⌥": "Option ", "⌫": "Delete",
+        let names: [Character: String] = ["⌘": "Command ", "⌃": "Control ", "⇧": "Shift ", "⌥": "Option ", "⌫": "Delete",
                                           "↑": "Up Arrow", "↓": "Down Arrow", "/": "or"]
         return keys.map { names[$0] ?? String($0) }.joined()
             .split(separator: " ").joined(separator: " ")

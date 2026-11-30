@@ -2,7 +2,9 @@ import SwiftUI
 
 @main
 struct SuperSimpleTodoApp: App {
-    @StateObject private var store = TaskStore()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @AppStorage(Prefs.showMenuBar) private var showMenuBar = true
+    private var store: TaskStore { appDelegate.store }
 
     var body: some Scene {
         Window("Super Simple Todo", id: "main") {
@@ -29,6 +31,8 @@ struct SuperSimpleTodoApp: App {
                     .keyboardShortcut("3", modifiers: [.command, .option])
                 Button("Archive") { NotificationCenter.default.post(name: .toggleArchive, object: nil) }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
+                Button("Find…") { NotificationCenter.default.post(name: .findTasks, object: nil) }
+                    .keyboardShortcut("f")
                 Divider()
             }
             CommandMenu("Tasks") {
@@ -39,6 +43,9 @@ struct SuperSimpleTodoApp: App {
                     }
                     .keyboardShortcut(KeyEquivalent(Character("\(p.rawValue)")))
                 }
+                Divider()
+                Button("Plan My Day with Claude") { NotificationCenter.default.post(name: .planDay, object: nil) }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
                 Divider()
                 Button("Archive Selected") { NotificationCenter.default.post(name: .archiveSelection, object: nil) }
                     .keyboardShortcut("a", modifiers: [.command, .control])
@@ -52,5 +59,11 @@ struct SuperSimpleTodoApp: App {
             SettingsView()
                 .environmentObject(store)
         }
+
+        MenuBarExtra("Super Simple Todo", systemImage: "checklist", isInserted: $showMenuBar) {
+            MenuBarPanel()
+                .environmentObject(store)
+        }
+        .menuBarExtraStyle(.window)
     }
 }

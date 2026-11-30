@@ -29,7 +29,7 @@ xcodebuild -project SuperSimpleTodo.xcodeproj -scheme "Super Simple Todo" -deriv
 open "build/Build/Products/Debug/Super Simple Todo.app"
 ```
 
-Run the tests (85 unit tests):
+Run the tests (101 unit tests):
 
 ```bash
 xcodebuild -project SuperSimpleTodo.xcodeproj -scheme "Super Simple Todo" -derivedDataPath build test
@@ -47,8 +47,9 @@ xcodegen generate
 
 | Type | Does |
 |---|---|
-| `!`, `!!`, `!!!` | Low, Medium, High priority (red, orange, blue circle; grey is none) |
+| `!`, `!!`, `!!!` | Low, Medium, High priority (a pale blue, blue or terracotta bar at the row's left; no bar is none) |
 | `#name` | Adds a tag. A new name creates the tag, e.g. `#deep-work` → "Deep work". Use as many as you like. |
+| `@daily`, `@weekdays`, `@weekly`, `@monthly` | Makes it repeat. Ticking it logs it as done and brings it straight back with its next day. Without a day it's due today. |
 | `@day` | Sets a deadline: `@today`, `@tomorrow`, `@fri` (the next Friday, today included), `@oct30`, `@30oct`, `@10/30` or `@2026-10-30`. A date that has already passed this year means next year. Other `@` words, like an email address, stay in the title. |
 
 | A link | `https://…` or `www.…` anywhere becomes the task's next step, shown under its title. |
@@ -63,7 +64,10 @@ Example: `Finish report #work !!! @fri`
   - Return renames (Return again saves, Esc cancels)
   - ↑↓ move the selection
 - Double-click a task to rename it. Typing `#tag` or `!!` while renaming adds a tag or sets the priority.
-- Right-click a task for **Rename**, **Priority ▸**, **Deadline ▸** (Today, Tomorrow, In a Week, Pick a Date…, Remove Deadline), **Tags ▸** (tick or untick a tag, or **New Tag…**), **Archive** and **Delete**.
+- Right-click a task for **Rename**, **Priority ▸**, **Deadline ▸** (Today, Tomorrow, In a Week, Pick a Date…, Remove Deadline), **Repeat ▸** (Never, Every Day, Every Weekday, Every Week, Every Month), **Tags ▸** (tick or untick a tag, or **New Tag…**), **Add Note… / Edit Note…**, **Snooze ▸** (Tomorrow, Next Week, Next Month, Pick a Date…), **Archive** and **Delete**.
+- **Notes:** a note shows as one grey line under the title. Click it to read the rest. It stays on this Mac and is never sent to Claude.
+- **Search:** ⌘F (or the magnifier) opens a field above the list. It matches the start of words in titles, tags and notes, so `lisb` finds a task whose note says Lisbon. Esc clears it.
+- **Snooze:** a snoozed task waits in the archive ("Snoozed · back Mon, Dec 14") and comes back onto your list, open, on that day.
 - **Next steps:**
   - A task with a link shows **↗ Open <site>** under its title. Click it to open the page.
   - Add, change or remove a link with right-click ▸ **Add Link…** / **Edit Link…** / **Remove Link**. There, a bare `site.com/page` works too.
@@ -87,6 +91,17 @@ Example: `Finish report #work !!! @fri`
   - Esc clears the search, then a second Esc goes back to the list. So does **‹ Back to Tasks** or ⇧⌘A.
 - **Bring one back while typing:** once you've typed three letters in the add field, archived tasks that match show up under it ("In your archive"). Press ↓ to pick one and Return to restore it, or click it. Without ↓, Return adds your text as a new task as usual.
 
+**Needs you today** (the brief under the date):
+- On your first open each day it lists what's overdue, due today or High priority, e.g. "1 overdue · 2 due today". It's worked out by fixed rules, not AI.
+- **Show just these** narrows the list to them (Esc or **Show everything** to go back). × hides the brief until tomorrow.
+- **Plan my day with Claude** (or ⇧⌘P) opens a new Claude chat with up to 15 of your open tasks typed in: titles, priority, deadlines and tags, never notes. You press send in Claude yourself.
+
+**Reminders:** Settings ▸ Reminders ▸ **Remind me about deadlines**. macOS asks for permission the first time. You get one notification a day at the time you choose (9:00 to start), only on days with something due or overdue. Open the app at least once a week to keep them coming.
+
+**Menu bar and Quick Add:**
+- The checklist icon in the menu bar opens a small panel: add a task, or tick off what needs you today.
+- ⌃⌥Space from any app opens a floating "Add a task" field. Return adds it, Esc closes it. Both can be turned off in Settings.
+
 **Shortcuts** (also listed in Settings ▸ Keyboard Shortcuts):
 - ⌘N: new task (jumps to the add field)
 - ↓ in the add field: into the list. ↑ / ↓: move the selection; ↑ on the first task goes back to the add field
@@ -100,6 +115,9 @@ Example: `Finish report #work !!! @fri`
 - ⌘1 / ⌘2 / ⌘3: Low / Medium / High priority for the selected tasks; ⌘0: no priority
 - ⌥⌘1 / ⌥⌘2 / ⌥⌘3: Tasks / Calendar / Activity tab
 - ⇧⌘⌫: Archive Done
+- ⌘F: search the list
+- ⇧⌘P: Plan my day with Claude
+- ⌃⌥Space: Quick Add from any app
 - ⌘,: Settings
 
 **VoiceOver:** each task reads as its title, then done or not done, priority, tags, deadline and link. Its actions (VO-⌘-Space) tick it, rename it, open its next step or filter by a tag.
@@ -122,6 +140,9 @@ Example: `Finish report #work !!! @fri`
 
 **Settings (⌘, or the gear):**
 - **Hide done tasks.**
+- **Reminders:** on or off, and the time.
+- **Menu Bar and Quick Add:** show the menu bar icon; the ⌃⌥Space shortcut.
+- **Your Data:** what's stored and where, **Show in Finder**, **Export…** and **Delete All Data…** (⌘Z in the main window brings it back until you quit).
 - **Tags:** add, rename, delete, or drag to reorder. Renaming or deleting a tag updates every task that has it.
 - **History:** how many actions are recorded, and **Clear History…**
 
@@ -152,6 +173,7 @@ open "build/Build/Products/Debug/Super Simple Todo.app" --args -TasksFile /path/
 
 - `-TasksFile`: read and write tasks from that file. `Tags.json` and `Activity.json` come from the same folder.
 - `-StartTab calendar` or `-StartTab activity`: open on that tab.
+- `-Appearance dark` (or `light`): use that look whatever the system setting, for checking dark mode.
 
 ## Redraw the icon
 

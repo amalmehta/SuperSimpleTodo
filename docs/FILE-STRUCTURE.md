@@ -7,22 +7,25 @@
 ├── SuperSimpleTodo.xcodeproj/    Generated Xcode project (committed so it opens without XcodeGen)
 ├── super_simple_todo.md          The project brief: instructions, decisions and changelog
 ├── Super Simple Todo/            The app's source
-│   ├── SuperSimpleTodoApp.swift  App entry: main window, Settings window, menu shortcuts
-│   ├── ContentView.swift         The three tabs; Tasks tab (the list, or the archive screen): greeting and progress ring, add field, cards (selection, keys, rename, tag chips and filter token),
+│   ├── SuperSimpleTodoApp.swift  App entry: main window, Settings window, menu bar panel, menu shortcuts
+│   ├── QuickAdd.swift            AppDelegate (owns the store; wakes snoozed tasks, reschedules reminders), preference keys, the ⌃⌥Space hot key and Quick Add panel, the menu bar panel
+│   ├── Brief.swift               What needs you today, its summary line, and the Plan my day message
+│   ├── Reminders.swift           Deadline notifications: each day's text, fire times, scheduling
+│   ├── ContentView.swift         The three tabs and the opening animation; Tasks tab (the list, or the archive screen): serif date heading, the brief, ⌘F search, add field, hairline rows with priority bars (selection, keys, rename, notes, tags and filter token),
 │   │                             # tag suggestions under the add field,
 │   │                             deadline labels and picker, next-step links (NextStep), empty states, celebration, right-click menus
 │   ├── CalendarView.swift        Calendar tab: month grid with deadline dots, the selected day's due and finished tasks
-│   ├── Theme.swift               Warm background and card colors for light and dark mode
+│   ├── Theme.swift               Warm background, hairline, the blue accent and terracotta, for light and dark mode
 │   ├── ActivityView.swift        Activity tab: summary line, daily chart, legend, hover tooltip, editable timeline, history editor
 │   ├── Archive.swift             Archive search (word starts, the add field's offer) and the 30-day untouched-task rule
 │   ├── ArchiveViews.swift        The untouched-tasks bar, archived task cards, the "In your archive" list under the add field
 │   ├── TagFilter.swift           The tag filter (TagFilter) and the # autocomplete's parsing, ranking and matching (TagAutocomplete)
 │   ├── KeyboardControl.swift     Arrow-key and after-delete selection (ListNavigation), the shortcut list for Settings
-│   ├── SettingsView.swift        Settings: Hide done tasks, Tags list, History (Clear History…), Keyboard Shortcuts
+│   ├── SettingsView.swift        Settings: Hide done tasks, Reminders, Menu Bar and Quick Add, Tags, History, Your Data, Keyboard Shortcuts
 │   ├── TaskStore.swift           All data changes (tasks, tags, history) with undo; parsing #tags and !; loading, unreadable-file backup, saving
 │   ├── Backup.swift              The versioned export file: encoding, checked decoding, error messages
 │   ├── BackupPanels.swift        File ▸ Export… and Import…: save and open panels, Merge or Replace question, alerts
-│   ├── TaskItem.swift            A task (incl. archivedAt, touchedAt) and the Priority levels
+│   ├── TaskItem.swift            A task (incl. archivedAt, touchedAt, repeat, snoozedUntil, notes), the Priority levels and Repeat rules
 │   ├── ActivityEvent.swift       A logged action, the per-day counts behind the chart, today/this-week counts
 │   └── Assets.xcassets/          App icon at every Mac size
 ├── Tests/
@@ -30,6 +33,7 @@
 │   ├── ArchiveTests.swift        12 tests: archive, restore, Archive Done, touched dates, the 30-day rule, search, the add field's offer
 │   ├── TagFilterTests.swift      8 tests: the #word being typed, ranking by use, matching, accepting, filtering
 │   ├── BackupTests.swift         11 tests: export/import round trip incl. Activity data and archived tasks, merge dedupe, undo, file format, errors
+│   ├── ImprovementsTests.swift   16 tests: repeating, snoozing, notes and search, export of the new fields, Delete All, the brief, Plan my day, reminders
 │   ├── KeyboardControlTests.swift 16 tests: arrow keys, selection after changes, Space/⌫/priority with undo, VoiceOver text
 │   └── Fixtures/SectionsVersion/ Tasks.json, Sections.json and Activity.json as the sections version saved them, for the upgrade tests
 ├── tools/
