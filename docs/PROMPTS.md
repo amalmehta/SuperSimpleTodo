@@ -75,3 +75,15 @@ The prompts given in each session, word for word and in order, each with a line 
 5. > Yes, fix it here
 
    (The next-step button.) Test runs now use a throwaway temp folder and skip the background jobs; a new test checks the path, and a before/after fingerprint of the real files showed them unchanged across a full test run (115 tests).
+
+6. > merge it
+
+   Merged PR #4 into main with a merge commit, like the earlier PRs.
+
+7. > improve this even more
+
+   Led to checking the code for real gaps and proposing them in the question widget, with "use it a few days first" as the recommendation.
+
+8. Answers in the question widget: "Use it a few days first", plus "Category for many tasks at once", "Colour dots in # suggestions", "Click the balance bar to filter", and "You drive, I watch"; then, asked about the conflict, "Build the three now".
+
+   Led to the three changes, one new test (116 in all), and a hands-on check of the category menus, filtering and the new pieces.

@@ -29,7 +29,7 @@ xcodebuild -project SuperSimpleTodo.xcodeproj -scheme "Super Simple Todo" -deriv
 open "build/Build/Products/Debug/Super Simple Todo.app"
 ```
 
-Run the tests (115 unit tests; they never read or write your real tasks):
+Run the tests (116 unit tests; they never read or write your real tasks):
 
 ```bash
 xcodebuild -project SuperSimpleTodo.xcodeproj -scheme "Super Simple Todo" -derivedDataPath build test
@@ -84,8 +84,8 @@ A task that spans two areas goes under its main one; add the other angle as a pl
   - Add, change or remove a link with right-click ▸ **Add Link…** / **Edit Link…** / **Remove Link**. There, a bare `site.com/page` works too.
   - Tasks without a link show **✦ Ask Claude how to start** when you rest the pointer on them or select them. It opens a new chat in the Claude desktop app, or at claude.ai in your browser if the app isn't installed, with the task (and its deadline, if any) already typed in. Nothing is sent until you click; you press send in Claude yourself.
   - Right-click ▸ **Ask Claude How to Start** does the same for any task.
-- A task with a deadline shows "Today", "Tomorrow", a weekday within the next week, or a date. Past deadlines on open tasks show a red "Overdue". Deadlines don't change the order. With several selected: **Tick or Untick** and **Delete**.
-- Type `#` in the add field to pick from your tags, most used first. Keep typing to narrow the list, ↑↓ to choose, Tab or Return to add it, Esc to close it.
+- A task with a deadline shows "Today", "Tomorrow", a weekday within the next week, or a date. Past deadlines on open tasks show a red "Overdue". Deadlines don't change the order. With several selected: **Tick or Untick**, **Archive**, **Snooze**, **Category** (one category, or None, for all of them) and **Delete**.
+- Type `#` in the add field to pick from your tags, most used first. Categories show their colour dot; plain tags show `#`. Keep typing to narrow the list, ↑↓ to choose, Tab or Return to add it, Esc to close it.
 - Click a tag or category on a task to show only tasks with it. Click × on the "Showing" token, or press Esc, to show everything again.
 - **Archive Done** (or ⇧⌘⌫) moves every finished task to the archive. Nothing is deleted.
 - The list shows open tasks first, sorted High → None and then by the order you added them. Done tasks sit at the bottom.
@@ -140,7 +140,7 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 
 **Activity tab:**
 - **Summary line:** how many tasks you completed today and this week.
-- **Ticked off by category:** one thin bar showing how the tasks you finished in the range split across categories, with each category's count below (and "No category" in grey). Each tick counts, so a repeating task counts every time; a task counts under the category it had when you ticked it.
+- **Ticked off by category:** one thin bar showing how the tasks you finished in the range split across categories, with each category's count below (and "No category" in grey). Click a segment or a name to jump to the Tasks tab showing only that category's tasks (Esc shows everything again). Each tick counts, so a repeating task counts every time; a task counts under the category it had when you ticked it.
 - **Chart:** a bar chart of what you did each day (Added, Completed, Deleted, Unticked, Priority changed) over 7, 14 or 30 days. Hover a bar for that day's numbers.
 - **Timeline:** every action with its tags.
 

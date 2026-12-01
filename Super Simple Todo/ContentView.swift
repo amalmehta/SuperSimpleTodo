@@ -5,6 +5,8 @@ extension Notification.Name {
     static let showTab = Notification.Name("SuperSimpleTodo.showTab")
     static let findTasks = Notification.Name("SuperSimpleTodo.findTasks")
     static let planDay = Notification.Name("SuperSimpleTodo.planDay")
+    /// Shows the Tasks tab filtered to one category (object: its name). Sent from Activity's balance bar.
+    static let showCategory = Notification.Name("SuperSimpleTodo.showCategory")
 }
 
 struct ContentView: View {
@@ -29,6 +31,7 @@ struct ContentView: View {
             if let name = note.object as? String { tab = name }
         }
         .onReceive(NotificationCenter.default.publisher(for: .newTask)) { _ in tab = "tasks" }
+        .onReceive(NotificationCenter.default.publisher(for: .showCategory)) { _ in tab = "tasks" }
     }
 }
 
@@ -123,6 +126,17 @@ struct TasksView: View {
     private var motion: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.2) }
 
     var body: some View {
+        content
+            // Activity's balance bar: show the list filtered to that category.
+            .onReceive(NotificationCenter.default.publisher(for: .showCategory)) { note in
+                guard let name = note.object as? String else { return }
+                showingArchive = false
+                searchText = ""
+                tagFilter.show(name)
+            }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showingArchive {
                 archiveScreen
@@ -540,6 +554,13 @@ struct TasksView: View {
                 Button("Tick or Untick \(ids.count) Tasks") { toggle(ids) }
                 Button("Archive \(ids.count) Tasks") { archive(ids) }
                 Menu("Snooze \(ids.count) Tasks") { snoozeMenu(ids) }
+                Menu("Category for \(ids.count) Tasks") {
+                    Button("None") { store.setCategory(nil, for: ids) }
+                    Divider()
+                    ForEach(store.categoryNames, id: \.self) { name in
+                        Button(name) { store.setCategory(name, for: ids) }
+                    }
+                }
                 Button("Delete \(ids.count) Tasks", role: .destructive) { store.delete(ids) }
             }
         } primaryAction: { ids in
@@ -732,9 +753,14 @@ struct TagChips: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(color)
                 .lineLimit(1)
+                // A category is the one label that never shrinks; plain tags give way first.
+                .fixedSize()
                 .padding(.horizontal, 6)
                 .padding(.vertical, 1)
+                // The tint sits on a solid card-coloured capsule, so it reads the same on a selected
+                // (blue) row as on the plain background.
                 .background(color.opacity(0.16), in: Capsule())
+                .background(Theme.card, in: Capsule())
         } else {
             Text(tag)
                 .font(.caption)
@@ -874,6 +900,8 @@ struct TaskRow: View {
                     DeadlineLabel(deadline: deadline, isDone: task.isDone)
                 }
             }
+            // Labels and the date take their full width first; a long title wraps instead.
+            .layoutPriority(1)
         }
         .padding(.vertical, 9)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
@@ -1255,13 +1283,20 @@ struct TagSuggestions: View {
     let counts: [String: Int]
     let highlighted: Int
     let onPick: (String) -> Void
+    @Environment(\.categoryColors) private var colors
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(tags.enumerated()), id: \.element) { index, tag in
                 Button { onPick(tag) } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "number").imageScale(.small).foregroundStyle(.secondary)
+                        // A category shows its colour dot; a plain tag shows "#".
+                        if let color = colors[tag]?.color {
+                            Circle().fill(color).frame(width: 7, height: 7).frame(width: 14)
+                        } else {
+                            Image(systemName: "number").imageScale(.small).foregroundStyle(.secondary)
+                                .frame(width: 14)
+                        }
                         Text(tag).lineLimit(1)
                         Spacer(minLength: 16)
                         Text("\(counts[tag] ?? 0)")
@@ -1276,7 +1311,7 @@ struct TagSuggestions: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tag)
-                .accessibilityValue("\(counts[tag] ?? 0) tasks")
+                .accessibilityValue("\(colors[tag] == nil ? "" : "Category, ")\(counts[tag] ?? 0) tasks")
                 .accessibilityAddTraits(index == highlighted ? .isSelected : [])
             }
             Text("Tab or Return to add · Esc to close")

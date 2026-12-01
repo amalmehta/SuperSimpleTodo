@@ -15,6 +15,9 @@ struct TagFilter: Equatable {
 
     mutating func clear() { tag = nil }
 
+    /// Shows only this tag's tasks, whatever was shown before (used from Activity's balance bar).
+    mutating func show(_ name: String) { tag = name }
+
     /// Drops the filter when its tag no longer exists (deleted or renamed in Settings).
     mutating func keepOnly(knownTags: [String]) {
         if let tag, !knownTags.contains(tag) { self.tag = nil }

@@ -73,7 +73,8 @@ SWIFT
 
 shoot() {  # $1 = tab, $2 = output file
   # -g keeps it in the background, so it never takes your keyboard focus while you work.
-  open -g -n "$WORK/Demo.app" --args -TasksFile "$WORK/data/Tasks.json" -StartTab "$1" -activityDays 14
+  # -Appearance light keeps the README images light whatever the Mac's appearance is at the time.
+  open -g -n "$WORK/Demo.app" --args -TasksFile "$WORK/data/Tasks.json" -StartTab "$1" -activityDays 14 -Appearance light
   sleep 4
   local pid=$(pgrep -f "$WORK/Demo.app/Contents/MacOS" | tail -1)
   local win=$(swift "$WORK/winid.swift" "$pid")
