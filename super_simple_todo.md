@@ -519,8 +519,18 @@ Decided without asking (2026-11-30, categories):
 - Export stays at format version 1, with an optional `categories` key; importing a file without it keeps this Mac's colours.
 - Not built: categories in the Calendar's dots, the menu bar panel or the morning brief; a category picker in Quick Add (typing #health works there).
 
+Asked and answered (2026-11-30, categories second pass):
+- Request: "improve this even more". The owner picked "Use it a few days first", then confirmed building three gaps now: Category for several selected tasks, colour dots in the # suggestions, and clicking the balance bar to filter. The unchecked interactions are checked by hand with full-screen control ("You drive, I watch").
+
+Decided without asking (2026-11-30, categories second pass):
+- Clicking the balance bar leaves the archive and clears search before filtering, so the category's tasks are what you see; "No category" isn't clickable (the filter works by tag).
+- Not built (proposed, not picked): ⌃1–⌃7 keys for categories.
+- Found in the hands-on check and fixed: category labels now sit on a solid capsule (readable on selected rows) and never truncate; a row's labels and date take their width before the title, which wraps.
+- tools/screenshots.sh now passes -Appearance light, so README images stay light whatever the Mac's appearance.
+
 CHANGELOG:
 
+- 2026-11-30 — categories, second pass: right-click several tasks ▸ Category for N Tasks; # suggestions show category colour dots; clicking Activity's balance bar shows that category's tasks; category labels readable on selected rows and never cut off (titles wrap instead); screenshots always light; 116 unit tests
 - 2026-11-30 — test runs no longer use your real data: under XCTest the app's store points at a throwaway temp folder and the snooze, reminder and hot-key jobs don't start (before, a test run opened Application Support and could have cleared real reminders); 115 unit tests
 - 2026-11-30 — categories: coloured tags, one per task (Work, Learning, Home, Health, Fun, Hobbies, People; Fitness and Study fold into Health and Learning), shown as tinted labels; right-click ▸ Category; Settings ▸ Tags and Categories with a colour dot per tag; "Ticked off by category" bar on Activity; Categories.json and an optional `categories` export key (format version 1 kept); tag renames now follow into history; 114 unit tests
 

@@ -32,7 +32,7 @@
 ├── Tests/
 │   ├── TaskStoreTests.swift      39 unit tests for the store
 │   ├── ArchiveTests.swift        12 tests: archive, restore, Archive Done, touched dates, the 30-day rule, search, the add field's offer
-│   ├── TagFilterTests.swift      8 tests: the #word being typed, ranking by use, matching, accepting, filtering
+│   ├── TagFilterTests.swift      9 tests: the #word being typed, ranking by use, matching, accepting, filtering
 │   ├── BackupTests.swift         11 tests: export/import round trip incl. Activity data and archived tasks, merge dedupe, undo, file format, errors
 │   ├── ImprovementsTests.swift   16 tests: repeating, snoozing, notes and search, export of the new fields, Delete All, the brief, Plan my day, reminders
 │   ├── CategoriesTests.swift     13 tests: starter categories and folds, one per task, colours, rename and history, export, the balance

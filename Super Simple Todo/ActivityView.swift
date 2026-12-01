@@ -41,7 +41,9 @@ struct ActivityView: View {
 
             CategoryBalanceBar(shares: categoryBalance(store.events, categories: store.categories,
                                                        order: store.tags, days: days),
-                               days: days)
+                               days: days) { name in
+                NotificationCenter.default.post(name: .showCategory, object: name)
+            }
                 .padding(.horizontal, 12)
                 .padding(.top, 14)
 
@@ -260,6 +262,8 @@ struct EventRow: View {
 struct CategoryBalanceBar: View {
     let shares: [CategoryShare]
     let days: Int
+    /// Called with a category's name when its segment or legend entry is clicked ("No category" isn't clickable).
+    var onSelect: ((String) -> Void)?
 
     private var total: Int { shares.reduce(0) { $0 + $1.count } }
 
@@ -282,6 +286,9 @@ struct CategoryBalanceBar: View {
                                 .fill(fill(share))
                                 .frame(width: max(3, (geo.size.width - CGFloat(shares.count - 1) * 2)
                                                   * CGFloat(share.count) / CGFloat(total)))
+                                .contentShape(Rectangle())
+                                .onTapGesture { if let name = share.name { onSelect?(name) } }
+                                .help(share.name.map { "\($0): \(share.count). Click to show its tasks" } ?? "No category: \(share.count)")
                         }
                     }
                     .clipShape(Capsule())
@@ -293,6 +300,11 @@ struct CategoryBalanceBar: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ticked off by category, last \(days) days")
+        .accessibilityActions {
+            ForEach(shares.filter { $0.name != nil }) { share in
+                Button("Show \(share.label) Tasks") { onSelect?(share.label) }
+            }
+        }
         .accessibilityValue(total == 0 ? "None yet" : shares.map { "\($0.label) \($0.count)" }.joined(separator: ", "))
     }
 
@@ -309,10 +321,17 @@ struct CategoryBalanceBar: View {
     @ViewBuilder
     private var legendItems: some View {
         ForEach(shares) { share in
-            HStack(spacing: 4) {
+            let item = HStack(spacing: 4) {
                 Circle().fill(fill(share)).frame(width: 7, height: 7)
                 Text(share.label).foregroundStyle(share.name == nil ? .tertiary : .secondary)
                 Text("\(share.count)").monospacedDigit().foregroundStyle(.primary)
+            }
+            if let name = share.name, let onSelect {
+                Button { onSelect(name) } label: { item }
+                    .buttonStyle(.plain)
+                    .help("Show \(name) tasks")
+            } else {
+                item
             }
         }
     }

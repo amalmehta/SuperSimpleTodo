@@ -96,4 +96,14 @@ final class TagFilterTests: XCTestCase {
         XCTAssertEqual(TagFilter(tag: "Work").apply(to: tasks, hideDone: true).map(\.title), ["a"])
         XCTAssertEqual(TagFilter(tag: "work").apply(to: tasks, hideDone: false).map(\.title), [])   // exact stored name
     }
+
+    func testShowAlwaysShowsThatTagEvenIfItWasShowing() {
+        var filter = TagFilter()
+        filter.show("Health")
+        XCTAssertEqual(filter.tag, "Health")
+        filter.show("Health")                                   // unlike toggle, a second click keeps it
+        XCTAssertEqual(filter.tag, "Health")
+        filter.show("Work")
+        XCTAssertEqual(filter.tag, "Work")
+    }
 }
