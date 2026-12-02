@@ -8,7 +8,7 @@
 ├── super_simple_todo.md          The project brief: instructions, decisions and changelog
 ├── Super Simple Todo/            The app's source
 │   ├── SuperSimpleTodoApp.swift  App entry: main window, Settings window, menu bar panel, menu shortcuts
-│   ├── QuickAdd.swift            AppDelegate (owns the store; wakes snoozed tasks, reschedules reminders), preference keys, the ⌃⌥Space hot key and Quick Add panel, the menu bar panel
+│   ├── QuickAdd.swift            AppDelegate (owns the store; wakes snoozed tasks, writes the daily backup, reschedules reminders, shows the save-failure alert, waits for saves on quit), preference keys, the ⌃⌥Space hot key and Quick Add panel, the menu bar panel
 │   ├── Brief.swift               What needs you today, its summary line, and the Plan my day message
 │   ├── Reminders.swift           Deadline notifications: each day's text, fire times, scheduling
 │   ├── ContentView.swift         The three tabs and the opening animation; Tasks tab (the list, or the archive screen): serif date heading, the brief, ⌘F search, add field, hairline rows with priority bars (selection, keys, rename, notes, tags and filter token),
@@ -18,14 +18,16 @@
 │   ├── Theme.swift               Warm background, hairline, the blue accent and terracotta, for light and dark mode
 │   ├── ActivityView.swift        Activity tab: summary line, "Ticked off by category" bar, daily chart, legend, hover tooltip, editable timeline, history editor
 │   ├── Archive.swift             Archive search (word starts, the add field's offer) and the 30-day untouched-task rule
-│   ├── ArchiveViews.swift        The untouched-tasks bar, archived task cards, the "In your archive" list under the add field
-│   ├── Categories.swift          Category colours (light/dark), the starter set and old-tag folds, the colours environment value, the Activity balance count
+│   ├── Review.swift              Reviewing untouched tasks one at a time: the decisions, their keys, the session and its summary
+│   ├── ArchiveViews.swift        The untouched-tasks bar (Review, Archive Them, Not Now), the review sheet, archived task cards, the "In your archive" list under the add field
+│   ├── Categories.swift          Category colours (light/dark, eight incl. olive for Purchases), the starter set, categories added later and old-tag folds, the colours environment value, the Activity balance count
 │   ├── TagFilter.swift           The tag filter (TagFilter) and the # autocomplete's parsing, ranking and matching (TagAutocomplete)
 │   ├── KeyboardControl.swift     Arrow-key and after-delete selection (ListNavigation), the shortcut list for Settings
-│   ├── SettingsView.swift        Settings: Hide done tasks, Reminders, Menu Bar and Quick Add, Tags and Categories (colour dots), History, Your Data, Keyboard Shortcuts
-│   ├── TaskStore.swift           All data changes (tasks, tags, history) with undo; parsing #tags and !; loading, unreadable-file backup, saving
+│   ├── SettingsView.swift        Settings: Hide done tasks, Reminders, Menu Bar and Quick Add, Tags and Categories (colour dots), History, Your Data (with daily backups: Show Backups, Restore…), Keyboard Shortcuts
+│   ├── TaskStore.swift           All data changes (tasks, tags, history) with undo; parsing #tags and !; loading, unreadable-file backup, saving (in the background), the daily backup, adding later starter categories once
+│   ├── Saving.swift              The background file writer (FileSaver: one serial queue, newest state wins) and the daily backups' names, writing and pruning (DailyBackup)
 │   ├── Backup.swift              The versioned export file: encoding, checked decoding, error messages
-│   ├── BackupPanels.swift        File ▸ Export… and Import…: save and open panels, Merge or Replace question, alerts
+│   ├── BackupPanels.swift        File ▸ Export… and Import… (and Settings ▸ Restore…, opened on Backups): save and open panels, Merge or Replace question, alerts
 │   ├── TaskItem.swift            A task (incl. archivedAt, touchedAt, repeat, snoozedUntil, notes), the Priority levels and Repeat rules
 │   ├── ActivityEvent.swift       A logged action, the per-day counts behind the chart, today/this-week counts
 │   └── Assets.xcassets/          App icon at every Mac size
@@ -35,7 +37,9 @@
 │   ├── TagFilterTests.swift      9 tests: the #word being typed, ranking by use, matching, accepting, filtering
 │   ├── BackupTests.swift         11 tests: export/import round trip incl. Activity data and archived tasks, merge dedupe, undo, file format, errors
 │   ├── ImprovementsTests.swift   16 tests: repeating, snoozing, notes and search, export of the new fields, Delete All, the brief, Plan my day, reminders
-│   ├── CategoriesTests.swift     13 tests: starter categories and folds, one per task, colours, rename and history, export, the balance
+│   ├── CategoriesTests.swift     17 tests: starter categories and folds, Purchases added once, one per task, colours, rename and history, export, the balance
+│   ├── ReviewTests.swift         8 tests: review order, each decision, undo steps, skipping tasks that left, next Monday, moving an overdue date
+│   ├── SavingTests.swift         9 tests: background saving, waiting for writes, newest state wins, a failed save reported and cleared, daily backups
 │   ├── KeyboardControlTests.swift 16 tests: arrow keys, selection after changes, Space/⌫/priority with undo, VoiceOver text
 │   └── Fixtures/SectionsVersion/ Tasks.json, Sections.json and Activity.json as the sections version saved them, for the upgrade tests
 ├── tools/
@@ -50,4 +54,4 @@
     └── images/                   README screenshots and icon
 ```
 
-Not in the repo: `build/` (debug and `build/release` output, ignored by git) and your data in `~/Library/Application Support/Super Simple Todo/`.
+Not in the repo: `build/` (debug and `build/release` output, ignored by git) and your data in `~/Library/Application Support/Super Simple Todo/` (with its daily copies in `Backups/`).

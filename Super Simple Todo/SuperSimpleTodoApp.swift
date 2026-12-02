@@ -46,6 +46,8 @@ struct SuperSimpleTodoApp: App {
                 Divider()
                 Button("Plan My Day with Claude") { NotificationCenter.default.post(name: .planDay, object: nil) }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Review Untouched Tasks…") { NotificationCenter.default.post(name: .reviewUntouched, object: nil) }
+                    .disabled(StaleTasks.find(in: store.tasks).isEmpty)
                 Divider()
                 Button("Archive Selected") { NotificationCenter.default.post(name: .archiveSelection, object: nil) }
                     .keyboardShortcut("a", modifiers: [.command, .control])

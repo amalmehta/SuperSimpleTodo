@@ -12,6 +12,13 @@ final class TaskStore: ObservableObject {
     @Published private(set) var categories: [String: CategoryColor] = [:]
     /// Set by the window so ⌘Z / ⇧⌘Z work; nil in tests unless a test sets one.
     var undoManager: UndoManager?
+    /// Why the last save failed (e.g. the disk is full), or nil while the files are up to date.
+    /// The app says so in an alert and in the footer; the next change, or Try Again, saves again.
+    @Published private(set) var saveProblem: String?
+
+    private let saver = FileSaver()
+    /// The day the daily backup was last checked, so the minute timer goes to the disk once a day.
+    private var backupCheckedDay: String?
 
     private let fileURL: URL
     private var activityURL: URL {
@@ -40,6 +47,11 @@ final class TaskStore: ObservableObject {
         .appendingPathComponent("SuperSimpleTodo-TestHost-\(UUID().uuidString)", isDirectory: true)
         .appendingPathComponent("Tasks.json")
 
+    /// Preferences the store keeps for itself. The test host gets its own domain, so a test run can't
+    /// change what the real app remembers.
+    static let defaults: UserDefaults = isTestHost
+        ? UserDefaults(suiteName: "com.amalmehta.SuperSimpleTodo.TestHost")! : .standard
+
     nonisolated static var defaultFileURL: URL {
         if isTestHost { return testHostFileURL }
         // For trying the app on sample data: `open "Super Simple Todo.app" --args -TasksFile /path/Tasks.json`
@@ -53,6 +65,7 @@ final class TaskStore: ObservableObject {
 
     init(fileURL: URL = TaskStore.defaultFileURL) {
         self.fileURL = fileURL
+        FileSaver.flush()   // an earlier store's writes land before these files are read
         load()
     }
 
@@ -154,6 +167,25 @@ final class TaskStore: ObservableObject {
         change(day == nil ? "Remove Deadline" : "Set Deadline") {
             tasks[i].deadline = day
             tasks[i].touchedAt = Date()
+        }
+    }
+
+    /// Review ▸ Today: due today and touched now, so it stops counting as untouched (also when it was
+    /// already due today, which `setDeadline` would leave alone).
+    func dueToday(_ id: UUID, now: Date = Date(), calendar: Calendar = .current) {
+        guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
+        change("Make Due Today") {
+            tasks[i].deadline = calendar.startOfDay(for: now)
+            tasks[i].touchedAt = now
+        }
+    }
+
+    /// Review ▸ Keep: leaves the task as it is but counts as touching it, so the 30-day clock starts again.
+    func keep(_ ids: Set<UUID>, now: Date = Date()) {
+        let indices = tasks.indices.filter { ids.contains(tasks[$0].id) }
+        guard !indices.isEmpty else { return }
+        change(indices.count == 1 ? "Keep Task" : "Keep Tasks") {
+            for i in indices { tasks[i].touchedAt = now }
         }
     }
 
@@ -683,7 +715,35 @@ final class TaskStore: ObservableObject {
         } else {
             seedCategories()
         }
-        if migrated || savedCategories == nil { save() }
+        let addedCategories = addLaterCategories()
+        if migrated || savedCategories == nil || addedCategories {
+            save()
+            FileSaver.flush()   // upgrades are on disk before anything else happens
+        }
+    }
+
+    /// Which `Categories.addedLater` names this data folder has already been offered.
+    private var offeredCategoriesKey: String { "offeredCategories:" + fileURL.deletingLastPathComponent().path }
+
+    /// Gives existing data the starter categories added since it was set up (Purchases), once each:
+    /// a plain tag of that name gets the colour, otherwise the tag is added after the other categories.
+    /// Data with no categories at all (after Delete All) is left alone. Returns true if anything changed.
+    private func addLaterCategories() -> Bool {
+        var offered = Set(Self.defaults.stringArray(forKey: offeredCategoriesKey) ?? [])
+        var changed = false
+        for (name, color) in Categories.addedLater where !offered.contains(name) {
+            offered.insert(name)
+            guard !categories.isEmpty,
+                  !categories.keys.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { continue }
+            let tag = tags.first { $0.caseInsensitiveCompare(name) == .orderedSame } ?? name
+            tags.removeAll { $0 == tag }
+            let position = tags.lastIndex { categories[$0] != nil }.map { $0 + 1 } ?? 0
+            tags.insert(tag, at: position)
+            categories[tag] = color
+            changed = true
+        }
+        Self.defaults.set(offered.sorted(), forKey: offeredCategoriesKey)
+        return changed
     }
 
     /// First launch with categories: adds the starter categories ahead of the other tags, folding the
@@ -770,8 +830,11 @@ final class TaskStore: ObservableObject {
         return nil
     }
 
+    /// Saves in the background (`FileSaver`): the change is already showing, and the disk catches up.
     private func save() {
-        do {
+        let tasks = tasks, events = events, tags = tags, categories = categories
+        let fileURL = fileURL, activityURL = activityURL, tagsURL = tagsURL, categoriesURL = categoriesURL
+        saver.save({
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
             let encoder = JSONEncoder()
@@ -781,9 +844,45 @@ final class TaskStore: ObservableObject {
             try encoder.encode(events).write(to: activityURL, options: .atomic)
             try encoder.encode(tags).write(to: tagsURL, options: .atomic)
             try encoder.encode(categories).write(to: categoriesURL, options: .atomic)
-        } catch {
-            NSLog("Super Simple Todo: could not save tasks: \(error)")
+        }, done: { [weak self] error in
+            if let error { NSLog("Super Simple Todo: could not save tasks: \(error)") }
+            let problem = error?.localizedDescription
+            Task { @MainActor in
+                if let self, self.saveProblem != problem { self.saveProblem = problem }
+            }
+        })
+    }
+
+    /// Saves again after a failure (the alert's Try Again).
+    func retrySave() { save() }
+
+    /// Waits for pending writes (before quitting; tests that read the files).
+    func flush() { FileSaver.flush() }
+
+    // MARK: Daily backups
+
+    /// Where the daily copies go: a Backups folder beside the data.
+    var backupFolder: URL { DailyBackup.folder(for: fileURL) }
+
+    /// Writes today's backup if there isn't one yet (checked once a day). An empty store isn't backed
+    /// up, so after Delete All nothing pushes good copies out.
+    func backUpIfNeeded(now: Date = Date()) {
+        let day = TaskItem.dayFormatter.string(from: now)
+        guard backupCheckedDay != day else { return }
+        backupCheckedDay = day
+        guard !tasks.isEmpty || !events.isEmpty else { return }
+        let backup = backup(exportedAt: now), folder = backupFolder
+        FileSaver.queue.async {
+            do { try DailyBackup.write(backup, day: day, to: folder) } catch {
+                NSLog("Super Simple Todo: could not write the daily backup: \(error)")
+            }
         }
+    }
+
+    /// Deletes every daily backup (Delete All Data). Can't be undone.
+    func deleteBackups() {
+        let folder = backupFolder
+        FileSaver.queue.async { try? FileManager.default.removeItem(at: folder) }
     }
 }
 

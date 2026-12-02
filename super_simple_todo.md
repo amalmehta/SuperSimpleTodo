@@ -528,7 +528,26 @@ Decided without asking (2026-11-30, categories second pass):
 - Found in the hands-on check and fixed: category labels now sit on a solid capsule (readable on selected rows) and never truncate; a row's labels and date take their width before the title, which wraps.
 - tools/screenshots.sh now passes -Appearance light, so README images stay light whatever the Mac's appearance.
 
+Asked and answered (2026-12-02, "0, 2, 3" and Purchases):
+- Request: "0, 2, 3" (the shared shortcut: nothing to cut, 2 to add, 3 to improve), then mid-way "should be a "purchases" category".
+- What the owner's real data showed (counts only): 22 tasks, 14 open, 8 ticked off in 56 days; all 8 tasks untouched for 30+ days had been dismissed with Not Now and nothing was ever archived; 5 open tasks overdue; no tags, notes, links, repeats or snoozes yet; reminders never turned on; no Time Machine on this Mac.
+- Picked, all five: Review stuck tasks, Daily automatic backups, Fix overdue in place, Check the unchecked by hand, Background save + failure alert.
+- Why Not Now on all 8: "I still mean to do them", so Review leads with Today and Keep, not Archive.
+- Backups: nothing else backs the data up.
+- Purchases: its own colour family ("errands and money"), and a real category (one area per task), not a plain tag.
+
+Decided without asking (2026-12-02):
+- Definitions: "Review" = every open task on the list untouched for 30+ days (`StaleTasks`), including ones Not Now hid, oldest first, fixed when it starts. Keys: T Today (due today and touched), K Keep (touched only; the 30-day clock restarts), S Snooze (next Monday, as right-click ▸ Snooze ▸ Next Week), D Done, A Archive, → Skip, Esc Stop. Each decision is its own undo step. Entry points: Review on the untouched bar (now the main button; Archive Them stays) and Tasks ▸ Review Untouched Tasks….
+- "Daily backup" = the Export file, written once per calendar day the app runs (at launch, then checked each minute), to `Backups/Super Simple Todo yyyy-MM-dd.json` beside the data; the newest 14 kept; only files with that exact name pattern are ever deleted. An empty store isn't backed up, so Delete All can't push good copies out. Delete All Data also deletes the backups (privacy over convenience; the dialog says so). Restore = Settings ▸ Your Data ▸ Restore… (the Import panel opened on Backups).
+- "Saves in the background" = encoding and writing on one serial queue; the newest state wins when writes queue up; the app waits for the queue before quitting and before reading the files again. Measured in two test runs, 31 priority changes each, old and new side by side (median main-thread time per change): at the owner's size (22 tasks) 9.1–16.6 ms before and 0.63–0.89 ms after; at 1,000 tasks and 5,114 events, 191–230 ms before and 6.8–7.3 ms after. The Mac was heavily loaded both times (load average near 300 on 16 cores), so the absolute numbers are high; the ratio is the point.
+- "Save failure" = any error writing the four files: an alert once per failure (Try Again, Export…, Later) and a terracotta "Not saved" in the footer until a save succeeds; the next change also retries.
+- Overdue in place: only an open task's "Overdue" label is clickable (Today, Tomorrow, In a Week, Pick a Date…, Remove Deadline: the right-click Deadline items); other date labels stay plain text.
+- Purchases colour: olive (light #5E6420, dark #BFC27A), checked by the same contrast and CIEDE2000 script as the others: 5.0:1 and 5.5:1 on its chip, 10.1 from green and 13.4 from amber (the closest existing pair, blue and indigo, is 10.2). New installs get it between Health and Fun; existing data gets it once, after the other categories (a plain "Purchases" tag is coloured instead), remembered per data folder so deleting it keeps it gone, and never after Delete All.
+- Test runs keep the store's own preferences in a separate domain (`com.amalmehta.SuperSimpleTodo.TestHost`), so a test can't mark the real data as already offered Purchases.
+
 CHANGELOG:
+
+- 2026-12-02 — Review untouched tasks one at a time (T/K/S/D/A, → skip); daily automatic backups (14 kept, Settings ▸ Restore…, removed by Delete All); click a red Overdue label to move or remove the date; saves run in the background (a change costs under 1 ms instead of 9–17 ms on the main thread at current size) and a failed save shows an alert and "Not saved"; Purchases category (olive), added once to existing data; tests' preferences kept apart from the real app's; 137 unit tests
 
 - 2026-11-30 — categories, second pass: right-click several tasks ▸ Category for N Tasks; # suggestions show category colour dots; clicking Activity's balance bar shows that category's tasks; category labels readable on selected rows and never cut off (titles wrap instead); screenshots always light; 116 unit tests
 - 2026-11-30 — test runs no longer use your real data: under XCTest the app's store points at a throwaway temp folder and the snooze, reminder and hot-key jobs don't start (before, a test run opened Application Support and could have cleared real reminders); 115 unit tests

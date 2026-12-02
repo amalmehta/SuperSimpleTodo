@@ -127,6 +127,8 @@ struct SettingsView: View {
                     Label("Stored only on this Mac, in your Library folder:", systemImage: "lock")
                     Text("Tasks.json (\(store.tasks.count) tasks, with notes), Tags.json (\(store.tags.count) tags), Categories.json (\(store.categories.count) categories) and Activity.json (\(store.events.count) actions).")
                         .foregroundStyle(.secondary)
+                    Text(backupLine)
+                        .foregroundStyle(.secondary)
                     Text("Nothing is sent anywhere by the app: no account, no analytics, no network. Ask Claude and Plan my day open Claude with task titles typed in (never notes); you choose whether to press send. Reminders are scheduled by macOS on this Mac.")
                         .foregroundStyle(.secondary)
                 }
@@ -137,6 +139,19 @@ struct SettingsView: View {
                         NSWorkspace.shared.activateFileViewerSelecting([TaskStore.defaultFileURL])
                     }
                     Button("Export…") { BackupPanels.export(store) }
+                }
+                HStack {
+                    Button("Show Backups") {
+                        let folder = store.backupFolder
+                        if FileManager.default.fileExists(atPath: folder.path) {
+                            NSWorkspace.shared.activateFileViewerSelecting([DailyBackup.files(in: folder).last ?? folder])
+                        } else {
+                            NSSound.beep()
+                        }
+                    }
+                    .help("The daily copies, newest last")
+                    Button("Restore…") { BackupPanels.importFile(into: store, from: store.backupFolder) }
+                        .help("Pick a daily copy, then Merge or Replace (\u{2318}Z undoes it)")
                     Spacer()
                     Button("Delete All Data…", role: .destructive) { confirmDeleteAll = true }
                 }
@@ -155,9 +170,12 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .confirmationDialog("Delete all your data?", isPresented: $confirmDeleteAll) {
-            Button("Delete Everything", role: .destructive) { store.deleteAll() }
+            Button("Delete Everything", role: .destructive) {
+                store.deleteAll()
+                store.deleteBackups()
+            }
         } message: {
-            Text("This deletes every task (archived ones too), tag and history entry from this Mac. Export first if you want a copy. Until you quit, \u{2318}Z in the main window brings it back.")
+            Text("This deletes every task (archived ones too), tag and history entry from this Mac, and the daily backups. Export first if you want a copy. Until you quit, \u{2318}Z in the main window brings the tasks back, but not the backups.")
         }
         .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { store.clearHistory() }
@@ -165,6 +183,17 @@ struct SettingsView: View {
             Text("This removes every entry from the Activity tab. Your tasks aren't affected.")
         }
         .frame(width: 380)
+    }
+
+    /// "A copy is saved each day you open the app (the last 14 are kept). Latest: today."
+    private var backupLine: String {
+        let base = "A copy of everything is saved in Backups each day you open the app; the last \(DailyBackup.keep) are kept."
+        guard let latest = DailyBackup.files(in: store.backupFolder).last,
+              let key = DailyBackup.day(inFileName: latest.lastPathComponent),
+              let day = TaskItem.dayFormatter.date(from: key) else { return base + " None yet." }
+        let when = Calendar.current.isDateInToday(day) ? "today"
+            : day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        return base + " Latest: \(when)."
     }
 
     /// Key symbols spelled out for VoiceOver ("⇧⌘⌫" → "Shift Command Delete").

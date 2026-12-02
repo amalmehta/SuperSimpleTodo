@@ -29,7 +29,7 @@ xcodebuild -project SuperSimpleTodo.xcodeproj -scheme "Super Simple Todo" -deriv
 open "build/Build/Products/Debug/Super Simple Todo.app"
 ```
 
-Run the tests (116 unit tests; they never read or write your real tasks):
+Run the tests (137 unit tests; they never read or write your real tasks):
 
 ```bash
 xcodebuild -project SuperSimpleTodo.xcodeproj -scheme "Super Simple Todo" -derivedDataPath build test
@@ -49,7 +49,7 @@ xcodegen generate
 |---|---|
 | `!`, `!!`, `!!!` | Low, Medium, High priority (a pale blue, blue or terracotta bar at the row's left; no bar is none) |
 | `#name` | Adds a tag. A new name creates the tag, e.g. `#deep-work` → "Deep work". Use as many as you like. |
-| `#work`, `#health`, `#fun`… | Puts it in a **category**: Work, Learning, Home, Health, Fun, Hobbies or People to start with. A task has one category at most; if you type two, the first wins. |
+| `#work`, `#health`, `#purchases`… | Puts it in a **category**: Work, Learning, Home, Health, Purchases, Fun, Hobbies or People to start with. A task has one category at most; if you type two, the first wins. |
 | `@daily`, `@weekdays`, `@weekly`, `@monthly` | Makes it repeat. Ticking it logs it as done and brings it straight back with its next day. Without a day it's due today. |
 | `@day` | Sets a deadline: `@today`, `@tomorrow`, `@fri` (the next Friday, today included), `@oct30`, `@30oct`, `@10/30` or `@2026-10-30`. A date that has already passed this year means next year. Other `@` words, like an email address, stay in the title. |
 
@@ -63,6 +63,7 @@ Example: `Finish report #work !!! @fri`
 |---|---|
 | Blues (things you owe) | Work (blue), Learning (indigo), Home (teal) |
 | Green | Health |
+| Olive (errands and money) | Purchases |
 | Warm (free time) | Fun (amber), Hobbies (rose), People (plum) |
 
 A task that spans two areas goes under its main one; add the other angle as a plain tag (`Run with Sam #health #sam`). Change the set in Settings ▸ Tags and Categories.
@@ -84,7 +85,7 @@ A task that spans two areas goes under its main one; add the other angle as a pl
   - Add, change or remove a link with right-click ▸ **Add Link…** / **Edit Link…** / **Remove Link**. There, a bare `site.com/page` works too.
   - Tasks without a link show **✦ Ask Claude how to start** when you rest the pointer on them or select them. It opens a new chat in the Claude desktop app, or at claude.ai in your browser if the app isn't installed, with the task (and its deadline, if any) already typed in. Nothing is sent until you click; you press send in Claude yourself.
   - Right-click ▸ **Ask Claude How to Start** does the same for any task.
-- A task with a deadline shows "Today", "Tomorrow", a weekday within the next week, or a date. Past deadlines on open tasks show a red "Overdue". Deadlines don't change the order. With several selected: **Tick or Untick**, **Archive**, **Snooze**, **Category** (one category, or None, for all of them) and **Delete**.
+- A task with a deadline shows "Today", "Tomorrow", a weekday within the next week, or a date. Past deadlines on open tasks show a red "Overdue": click it to move the date to **Today**, **Tomorrow**, **In a Week** or a picked day, or to **Remove Deadline**. Deadlines don't change the order. With several selected: **Tick or Untick**, **Archive**, **Snooze**, **Category** (one category, or None, for all of them) and **Delete**.
 - Type `#` in the add field to pick from your tags, most used first. Categories show their colour dot; plain tags show `#`. Keep typing to narrow the list, ↑↓ to choose, Tab or Return to add it, Esc to close it.
 - Click a tag or category on a task to show only tasks with it. Click × on the "Showing" token, or press Esc, to show everything again.
 - **Archive Done** (or ⇧⌘⌫) moves every finished task to the archive. Nothing is deleted.
@@ -94,7 +95,13 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 **Archive** (for tasks that aren't for now):
 - **Park a task:** right-click ▸ **Archive**, or select tasks and press ⌃⌘A. It leaves the list and the calendar but keeps its title, tags, priority, deadline and link.
 - **Finished tasks:** **Archive Done** (⇧⌘⌫) moves them all to the archive.
-- **Untouched tasks:** when an open task hasn't been added, edited, ticked or restored for 30 days, a bar above the list says so, e.g. "2 untouched for 30+ days: Learn Rust and Fix the bike". **Archive Them** archives them (⌘Z brings them back). **Not Now** hides the bar until another task goes stale. Nothing is ever archived without your click.
+- **Untouched tasks:** when an open task hasn't been added, edited, ticked or restored for 30 days, a bar above the list says so, e.g. "2 untouched for 30+ days: Learn Rust and Fix the bike". **Review** goes through them one at a time (below). **Archive Them** archives them all (⌘Z brings them back). **Not Now** hides the bar until another task goes stale. Nothing is ever archived without your click.
+- **Review untouched tasks** (the bar's **Review**, or Tasks ▸ **Review Untouched Tasks…**, which also includes tasks you said Not Now to): one task at a time, oldest first, with how long ago it was added. Press one key:
+  - **T** Today: it's due today.
+  - **K** Keep: it stays as it is, and the 30-day clock starts again, so you're asked again in a month.
+  - **S** Snooze: it waits in the archive until next Monday, then comes back by itself.
+  - **D** Done, **A** Archive.
+  - **→** Skip (decide next time), **Esc** Stop. What you decided stays decided; ⌘Z in the list undoes one decision at a time.
 - **Open the archive:** click **Archived N** at the bottom left, or press ⇧⌘A. Parked tasks come first, then finished ones (struck through), newest first.
   - Type in the search field to narrow it: every word you type must start a word of the task or one of its tags, so `ren pass` finds "Renew passport" and `fit` finds Fitness tasks.
   - **Restore** with the ↺ button, Return on a selected task, a double-click, or right-click ▸ **Restore**. Return in the search field restores the top result. A restored task comes back **open**, even if it was finished, so recurring jobs are easy to bring back.
@@ -128,6 +135,7 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 - ⇧⌘⌫: Archive Done
 - ⌘F: search the list
 - ⇧⌘P: Plan my day with Claude
+- In a review: T / K / S / D / A, → skip, Esc stop
 - ⌃⌥Space: Quick Add from any app
 - ⌘,: Settings
 
@@ -154,7 +162,7 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 - **Hide done tasks.**
 - **Reminders:** on or off, and the time.
 - **Menu Bar and Quick Add:** show the menu bar icon; the ⌃⌥Space shortcut.
-- **Your Data:** what's stored and where, **Show in Finder**, **Export…** and **Delete All Data…** (⌘Z in the main window brings it back until you quit).
+- **Your Data:** what's stored and where, **Show in Finder**, **Export…**, the daily backups (**Show Backups**, **Restore…**) and **Delete All Data…** (it also deletes the backups; ⌘Z in the main window brings the rest back until you quit).
 - **Tags and Categories:** add, rename, delete, or drag to reorder. Click the dot beside a tag to give it a colour (making it a category), change the colour, or make it a plain tag again. Renaming or deleting updates every task that has it, and renaming also updates your history.
 - **History:** how many actions are recorded, and **Clear History…**
 
@@ -166,7 +174,9 @@ Everything stays on your Mac, in `~/Library/Application Support/Super Simple Tod
 - `Categories.json`: which tags are categories, and their colours
 - `Activity.json`: the history behind the Activity tab
 
-The app saves after every change. If a file is ever damaged and can't be read, the app keeps it as `Tasks.unreadable-<date>.json` (or the equivalent for the other files) and starts fresh, rather than overwriting it.
+The app saves after every change, in the background, and waits for the last save when you quit. If a save ever fails (a full disk, a locked folder), an alert says so and the footer shows **Not saved** until it works again; your changes stay in the window meanwhile, and **Export…** saves a copy elsewhere. If a file is ever damaged and can't be read, the app keeps it as `Tasks.unreadable-<date>.json` (or the equivalent for the other files) and starts fresh, rather than overwriting it.
+
+**Daily backups:** each day you open the app, it saves a copy of everything (the same file Export… makes) in `Backups/` inside that folder, named by date, and keeps the last 14. To go back to one: Settings ▸ Your Data ▸ **Restore…**, pick a day, then **Replace** (everything becomes that day's) or **Merge** (adds what you'd lost, keeps the rest). ⌘Z undoes it. The backups stay on this Mac, so they guard against mistakes and damaged files, not a lost or broken Mac: for that, Export… to another disk now and then.
 
 ## Refresh the README screenshots
 

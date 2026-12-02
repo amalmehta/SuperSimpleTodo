@@ -12,6 +12,7 @@ final class TaskStoreTests: XCTestCase {
     }
 
     override func tearDown() {
+        FileSaver.flush()   // a background save can be mid-write
         try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent())
     }
 
@@ -141,7 +142,7 @@ final class TaskStoreTests: XCTestCase {
     }
 
     func testFreshStoreHasStarterTags() {
-        // The seven starter categories, then Daily (Fitness and Study fold into Health and Learning).
+        // The eight starter categories, then Daily (Fitness and Study fold into Health and Learning).
         XCTAssertEqual(TaskStore(fileURL: fileURL).tags, Categories.starter.map(\.name) + ["Daily"])
     }
 
@@ -277,6 +278,7 @@ final class TaskStoreTests: XCTestCase {
     func testTagsVersionFilesAreNotMigrated() throws {
         let store = TaskStore(fileURL: fileURL)
         store.add("Plan week #work")
+        store.flush()
         let saved = try Data(contentsOf: fileURL)
         let reloaded = TaskStore(fileURL: fileURL)
         XCTAssertEqual(reloaded.tasks.map(\.tags), [["Work"]])
@@ -473,10 +475,12 @@ final class TaskStoreTests: XCTestCase {
     func testDeadlineIsSavedAsPlainDate() throws {
         let store = TaskStore(fileURL: fileURL)
         store.add("Plan @2026-11-02")
+        store.flush()
         let saved = try String(contentsOf: fileURL, encoding: .utf8)
         XCTAssertTrue(saved.contains("\"deadline\" : \"2026-11-02\""), saved)
         XCTAssertEqual(TaskStore(fileURL: fileURL).tasks[0].deadline, store.tasks[0].deadline)
         store.add("Nothing due")   // a task without a deadline writes no deadline key
+        store.flush()
         XCTAssertEqual(try String(contentsOf: fileURL, encoding: .utf8).components(separatedBy: "\"deadline\"").count, 2)
     }
 

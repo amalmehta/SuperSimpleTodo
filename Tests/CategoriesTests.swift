@@ -16,6 +16,7 @@ final class CategoriesTests: XCTestCase {
     }
 
     override func tearDown() {
+        FileSaver.flush()   // a background save can be mid-write
         try? FileManager.default.removeItem(at: folder)
     }
 
@@ -23,14 +24,14 @@ final class CategoriesTests: XCTestCase {
         try! json.data(using: .utf8)!.write(to: folder.appendingPathComponent(name))
     }
 
-    private let sevenCategories = ["Work", "Learning", "Home", "Health", "Fun", "Hobbies", "People"]
+    private let starterCategories = ["Work", "Learning", "Home", "Health", "Purchases", "Fun", "Hobbies", "People"]
 
     // MARK: Seeding
 
-    func testFreshInstallStartsWithSevenCategoriesThenDaily() {
+    func testFreshInstallStartsWithEightCategoriesThenDaily() {
         let store = TaskStore(fileURL: fileURL)
-        XCTAssertEqual(store.categoryNames, sevenCategories)
-        XCTAssertEqual(store.tags, sevenCategories + ["Daily"])
+        XCTAssertEqual(store.categoryNames, starterCategories)
+        XCTAssertEqual(store.tags, starterCategories + ["Daily"])
         XCTAssertEqual(store.plainTags, ["Daily"])
         XCTAssertEqual(store.categories["Health"], .green)
         XCTAssertEqual(store.categories["Work"], .blue)
@@ -44,7 +45,7 @@ final class CategoriesTests: XCTestCase {
         write(#"[{"id":"6F1C2B4E-1111-4A6B-9C11-0000000000E1","date":"2026-11-01T09:00:00Z","kind":"completed","taskTitle":"Read","tags":["Study"]}]"#,
               to: "Activity.json")
         let store = TaskStore(fileURL: fileURL)
-        XCTAssertEqual(store.tags, sevenCategories + ["Daily", "Garden"])
+        XCTAssertEqual(store.tags, starterCategories + ["Daily", "Garden"])
         XCTAssertEqual(store.tasks[0].tags, ["Health", "Daily"])
         XCTAssertEqual(store.category(of: store.tasks[0]), "Health")
         XCTAssertEqual(store.events[0].tags, ["Learning"])
@@ -177,6 +178,52 @@ final class CategoriesTests: XCTestCase {
         target.importBackup(old, mode: .replace)
         XCTAssertEqual(target.categories["Work"], .plum)
         XCTAssertEqual(target.categories["Daily"], .amber)
+    }
+
+    // MARK: Purchases, added later (2026-12-02)
+
+    private let sevenStarters = #"{"Work":"blue","Learning":"indigo","Home":"teal","Health":"green","Fun":"amber","Hobbies":"rose","People":"plum"}"#
+    private let sevenStarterTags = #"["Work","Learning","Home","Health","Fun","Hobbies","People","Daily"]"#
+
+    func testExistingDataGetsPurchasesOnceAfterTheOtherCategories() {
+        write(sevenStarters, to: "Categories.json")
+        write(sevenStarterTags, to: "Tags.json")
+        let store = TaskStore(fileURL: fileURL)
+        XCTAssertEqual(store.categories["Purchases"], .olive)
+        XCTAssertEqual(store.tags, ["Work", "Learning", "Home", "Health", "Fun", "Hobbies", "People", "Purchases", "Daily"])
+        let saved = try! JSONDecoder().decode([String: CategoryColor].self,
+                                              from: Data(contentsOf: folder.appendingPathComponent("Categories.json")))
+        XCTAssertEqual(saved["Purchases"], .olive)   // on disk straight away
+
+        // Deleting it keeps it gone: it's offered once per data folder, not on every launch.
+        store.deleteTag("Purchases")
+        store.flush()
+        XCTAssertNil(TaskStore(fileURL: fileURL).categories["Purchases"])
+    }
+
+    func testAPlainPurchasesTagBecomesTheCategoryKeepingItsSpelling() {
+        write(sevenStarters, to: "Categories.json")
+        write(#"["Work","Learning","Home","Health","Fun","Hobbies","People","Daily","purchases"]"#, to: "Tags.json")
+        let store = TaskStore(fileURL: fileURL)
+        XCTAssertEqual(store.categories["purchases"], .olive)
+        XCTAssertNil(store.categories["Purchases"])
+        XCTAssertEqual(store.tags.suffix(2), ["purchases", "Daily"])
+        XCTAssertEqual(store.tags.filter { $0.lowercased() == "purchases" }.count, 1)
+    }
+
+    func testPurchasesIsntAddedAfterDeleteAll() {
+        write("{}", to: "Categories.json")
+        write("[]", to: "Tags.json")
+        let store = TaskStore(fileURL: fileURL)
+        XCTAssertTrue(store.categories.isEmpty)
+        XCTAssertTrue(store.tags.isEmpty)
+    }
+
+    func testPurchasesTypesAsACategory() {
+        let store = TaskStore(fileURL: fileURL)
+        store.add("Buy hiking boots #purchases #fun")
+        XCTAssertEqual(store.tasks[0].tags, ["Purchases"])   // the first category typed wins
+        XCTAssertEqual(store.categoryNames.firstIndex(of: "Purchases"), 4)   // between Health and Fun
     }
 
     // MARK: Balance
