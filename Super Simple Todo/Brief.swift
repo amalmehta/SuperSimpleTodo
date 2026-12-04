@@ -19,8 +19,9 @@ enum Brief {
             .map(\.element)
     }
 
-    /// "1 overdue · 2 due today · 1 high priority", counting each task once, in that order.
-    static func summary(_ needsYou: [TaskItem], now: Date = Date(), calendar: Calendar = .current) -> String {
+    /// "1 overdue · 2 due today · 1 high priority · 2 untouched", counting each task once, in that order.
+    /// `untouched` counts tasks untouched for 30+ days that aren't in `needsYou`.
+    static func summary(_ needsYou: [TaskItem], untouched: Int = 0, now: Date = Date(), calendar: Calendar = .current) -> String {
         let today = calendar.startOfDay(for: now)
         let overdue = needsYou.filter { ($0.deadline ?? today) < today }.count
         let dueToday = needsYou.filter { $0.deadline == today }.count
@@ -29,6 +30,7 @@ enum Brief {
         if overdue > 0 { parts.append("\(overdue) overdue") }
         if dueToday > 0 { parts.append("\(dueToday) due today") }
         if high > 0 { parts.append("\(high) high priority") }
+        if untouched > 0 { parts.append("\(untouched) untouched") }
         return parts.joined(separator: " · ")
     }
 

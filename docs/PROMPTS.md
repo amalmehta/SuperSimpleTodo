@@ -117,3 +117,29 @@ The prompts given in each session, word for word and in order, each with a line 
 5. > keep going
 
    (After the build had stalled on a heavily loaded Mac.) Led to splitting the three slowest SwiftUI bodies so they type-check in seconds instead of minutes, then the hands-on pass on a test copy, which found and fixed the untouched bar's wrapping buttons, a Review sheet too wide for the window, unnamed Review buttons, and no VoiceOver route to the Overdue menu.
+
+6. > Yes, install it
+
+   Led to installing the Release build in /Applications.
+
+7. > do it
+
+   Led to committing the work (d259038), with no attribution lines.
+
+8. The create-PR command (repository, branch and base named, not a draft).
+
+   Led to pull request #6.
+
+## 2026-12-04 — "1, 3,3": one cut, three additions, three improvements
+
+1. > 1, 3,3
+
+   Read as the shared N,N,N shortcut (1 to cut, 3 to add, 3 to improve). Led to reading the code and counting how the real data is used (no titles read): activity on 14 of 58 days, 3 overdue tasks kept in Review without a new date, 9 of 10 completions with no category, priority changes in bursts, and notes, links and repeats unused. Seven ranked options were proposed in the question widget, each with what it rests on.
+
+2. Answers in the question widget: cut "Fold it in (Recommended)"; add "Desktop widget (Recommended)", "Deadlines in Apple Calendar" and "Siri / Shortcuts / Spotlight"; improve "Review fixes stale dates (Recommended)", "Suggest a category on add" and "Priority keys in Review".
+
+   Set the scope: all seven.
+
+3. Answers in the question widget: "Rarely use ⌃⌥Space" (so Siri and Shortcuts are worth adding); "On My Mac, iCloud opt-in" (where the calendar lives); "Titles" (the widget shows titles, with a tick button per row).
+
+   Led to the build: the brief taking over the untouched bar, Review's dates and priority keys, the category chip, Calendar sync, two Siri actions and the Needs You Today widget, 21 new tests (158 in all), and fixes to two older tests that depended on timing and on the project's folder.

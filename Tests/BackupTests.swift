@@ -106,6 +106,8 @@ final class BackupTests: XCTestCase {
         target.rename(target.tasks[0].id, to: "A edited here")
         target.add("Only here")
 
+        // Backups keep times to the millisecond; without a gap, "C" can round to before "Only here".
+        Thread.sleep(forTimeInterval: 0.01)
         source.add("C !!")
         let summary = target.importBackup(try Backup.decode(source.backup().encoded()), mode: .merge)
 

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Super_Simple_Todo
 
-/// The one-at-a-time review of untouched tasks, and fixing an overdue deadline in place.
+/// The one-at-a-time review of overdue and untouched tasks, and fixing an overdue deadline in place.
 @MainActor
 final class ReviewTests: XCTestCase {
     private var fileURL: URL!
@@ -47,7 +47,7 @@ final class ReviewTests: XCTestCase {
             case .snooze: store.snooze([task.id], until: ReviewSession.nextWeek())
             case .done: store.toggle([task.id])
             case .archive: store.archive([task.id])
-            case .skip: break
+            case .skip, .redate: break
             }
             session.record(choice, tasks: store.tasks)
         }
@@ -140,5 +140,62 @@ final class ReviewTests: XCTestCase {
         store.setDeadline(nil, for: store.tasks[0].id)        // Remove Deadline
         undo.endUndoGrouping()
         XCTAssertNil(store.tasks[0].deadline)
+    }
+
+    // MARK: Overdue tasks in the review (2026-12-04)
+
+    private func day(_ n: Int) -> Date { cal.startOfDay(for: cal.date(byAdding: .day, value: n, to: Date())!) }
+
+    func testReviewTakesOverdueTasksFirstThenUntouchedEachOnce() {
+        var recentOverdue = TaskItem(title: "Pay rent", createdAt: daysAgo(5)); recentOverdue.deadline = day(-3)
+        var longOverdue = TaskItem(title: "Call bank", createdAt: daysAgo(10)); longOverdue.deadline = day(-41)
+        var staleOverdue = TaskItem(title: "Fix bike", createdAt: daysAgo(57)); staleOverdue.deadline = day(-18)
+        let stale = TaskItem(title: "Learn Rust", createdAt: daysAgo(40))
+        var dueLater = TaskItem(title: "Book flights", createdAt: daysAgo(2)); dueLater.deadline = day(6)
+        var doneOverdue = TaskItem(title: "Old", isDone: true, createdAt: daysAgo(9)); doneOverdue.deadline = day(-9)
+        let tasks = [recentOverdue, longOverdue, staleOverdue, stale, dueLater, doneOverdue]
+        XCTAssertEqual(ReviewSession.candidates(in: tasks).map(\.title), ["Call bank", "Fix bike", "Pay rent", "Learn Rust"])
+        XCTAssertEqual(ReviewSession(tasks: tasks).count, 4)
+    }
+
+    func testTheCardSaysWhyTheTaskIsThere() {
+        var overdue = TaskItem(title: "Call bank", createdAt: daysAgo(50)); overdue.deadline = day(-41)
+        let stale = TaskItem(title: "Learn Rust", createdAt: cal.startOfDay(for: daysAgo(43)))
+        XCTAssertTrue(ReviewSession.reason(for: overdue).hasPrefix("Overdue since "), ReviewSession.reason(for: overdue))
+        XCTAssertTrue(ReviewSession.reason(for: overdue).hasSuffix("(41 days)"), ReviewSession.reason(for: overdue))
+        XCTAssertTrue(ReviewSession.reason(for: stale).hasPrefix("Untouched since "))
+        XCTAssertTrue(ReviewSession.reason(for: stale).hasSuffix("(43 days)"), ReviewSession.reason(for: stale))
+    }
+
+    func testANewDateIsCountedAfterKept() {
+        var overdue = TaskItem(title: "Call bank", createdAt: daysAgo(10)); overdue.deadline = day(-4)
+        let store = TaskStore(fileURL: fileURL)
+        store.importBackup(Backup(exportedAt: Date(), tags: [], tasks: [overdue], activity: []), mode: .replace)
+        var session = ReviewSession(tasks: store.tasks)
+        store.setDeadline(ReviewSession.tomorrow(), for: overdue.id)
+        session.record(.redate, tasks: store.tasks)
+        XCTAssertTrue(session.isFinished)
+        XCTAssertEqual(store.tasks[0].deadline, day(1))
+        XCTAssertTrue(ReviewSession.candidates(in: store.tasks).isEmpty)   // no longer overdue
+        XCTAssertEqual(session.summary, "1 date changed")
+    }
+
+    func testSnoozingMovesAnEarlierDeadlineToTheDayItComesBack() {
+        var overdue = TaskItem(title: "Call bank", createdAt: daysAgo(10)); overdue.deadline = day(-4)
+        var later = TaskItem(title: "Taxes", createdAt: daysAgo(10)); later.deadline = day(40)
+        let store = TaskStore(fileURL: fileURL)
+        store.importBackup(Backup(exportedAt: Date(), tags: [], tasks: [overdue, later], activity: []), mode: .replace)
+        let monday = ReviewSession.nextWeek()
+        store.snooze([overdue.id, later.id], until: monday)
+        let byTitle = Dictionary(uniqueKeysWithValues: store.tasks.map { ($0.title, $0) })
+        XCTAssertEqual(byTitle["Call bank"]?.deadline, monday)
+        XCTAssertEqual(byTitle["Taxes"]?.deadline, day(40))
+    }
+
+    func testTheBriefCountsUntouchedTasksLast() {
+        var overdue = TaskItem(title: "Call bank"); overdue.deadline = day(-2)
+        XCTAssertEqual(Brief.summary([overdue], untouched: 2), "1 overdue · 2 untouched")
+        XCTAssertEqual(Brief.summary([], untouched: 1), "1 untouched")
+        XCTAssertEqual(Brief.summary([overdue]), "1 overdue")
     }
 }

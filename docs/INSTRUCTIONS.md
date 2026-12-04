@@ -57,6 +57,8 @@ xcodegen generate
 
 Example: `Finish report #work !!! @fri`
 
+**Category suggestion:** while you type a task with no category, a small chip after the field may suggest one, e.g. "● Purchases ⇥" for `Buy printer ink`. **Tab** adds it (`#purchases`); **Esc** hides it; or just carry on and it's ignored. It's worked out on this Mac from your own tasks (words that went with a category before) plus a few starter hints (`buy`, `order` → Purchases; `call`, `dinner` → People…). No AI, nothing sent anywhere. When two categories tie, it offers nothing.
+
 **Categories** are tags with a colour: the one area of life a task belongs to. They show as a tinted label (other tags stay grey), and the Activity tab shows how what you finish splits across them. Related areas share a colour family, so you can read the list at a glance:
 
 | Colour family | Categories |
@@ -79,7 +81,7 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 - Right-click a task for **Rename**, **Priority ▸**, **Deadline ▸** (Today, Tomorrow, In a Week, Pick a Date…, Remove Deadline), **Repeat ▸** (Never, Every Day, Every Weekday, Every Week, Every Month), **Category ▸** (None or one category), **Tags ▸** (tick or untick a tag, or **New Tag…**), **Add Note… / Edit Note…**, **Snooze ▸** (Tomorrow, Next Week, Next Month, Pick a Date…), **Archive** and **Delete**.
 - **Notes:** a note shows as one grey line under the title. Click it to read the rest. It stays on this Mac and is never sent to Claude.
 - **Search:** ⌘F (or the magnifier) opens a field above the list. It matches the start of words in titles, tags and notes, so `lisb` finds a task whose note says Lisbon. Esc clears it.
-- **Snooze:** a snoozed task waits in the archive ("Snoozed · back Mon, Dec 14") and comes back onto your list, open, on that day.
+- **Snooze:** a snoozed task waits in the archive ("Snoozed · back Mon, Dec 14") and comes back onto your list, open, on that day. If its deadline was earlier than that day, the deadline moves to that day, so it doesn't come back already overdue.
 - **Next steps:**
   - A task with a link shows **↗ Open <site>** under its title. Click it to open the page.
   - Add, change or remove a link with right-click ▸ **Add Link…** / **Edit Link…** / **Remove Link**. There, a bare `site.com/page` works too.
@@ -95,12 +97,13 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 **Archive** (for tasks that aren't for now):
 - **Park a task:** right-click ▸ **Archive**, or select tasks and press ⌃⌘A. It leaves the list and the calendar but keeps its title, tags, priority, deadline and link.
 - **Finished tasks:** **Archive Done** (⇧⌘⌫) moves them all to the archive.
-- **Untouched tasks:** when an open task hasn't been added, edited, ticked or restored for 30 days, a bar above the list says so, e.g. "2 untouched for 30+ days: Learn Rust and Fix the bike". **Review** goes through them one at a time (below). **Archive Them** archives them all (⌘Z brings them back). **Not Now** hides the bar until another task goes stale. Nothing is ever archived without your click.
-- **Review untouched tasks** (the bar's **Review**, or Tasks ▸ **Review Untouched Tasks…**, which also includes tasks you said Not Now to): one task at a time, oldest first, with how long ago it was added. Press one key:
+- **Untouched tasks:** an open task that hasn't been added, edited, ticked or restored for 30 days counts as untouched. The morning brief counts them ("· 2 untouched") and its **Review** goes through them. Nothing is ever archived without your click.
+- **Review** (the brief's **Review**, or Tasks ▸ **Review Tasks…**): overdue tasks first (longest overdue first), then untouched ones (oldest first), one at a time. Each says why it's there, e.g. "Overdue since Oct 23 (41 days)". Press one key:
   - **T** Today: it's due today.
-  - **K** Keep: it stays as it is, and the 30-day clock starts again, so you're asked again in a month.
-  - **S** Snooze: it waits in the archive until next Monday, then comes back by itself.
+  - **K** Keep: it stays, and the 30-day clock starts again. On an overdue task, Keep asks for a new date instead: **T** Tomorrow, **W** Next Week (Monday), **P** Pick… (a date field, then Set), **N** No Date, **Esc** Back.
+  - **S** Snooze: it waits in the archive until next Monday, then comes back by itself (an earlier deadline moves to that Monday).
   - **D** Done, **A** Archive.
+  - **1** / **2** / **3** / **0**: Low / Medium / High / no priority, without moving on.
   - **→** Skip (decide next time), **Esc** Stop. What you decided stays decided; ⌘Z in the list undoes one decision at a time.
 - **Open the archive:** click **Archived N** at the bottom left, or press ⇧⌘A. Parked tasks come first, then finished ones (struck through), newest first.
   - Type in the search field to narrow it: every word you type must start a word of the task or one of its tags, so `ren pass` finds "Renew passport" and `fit` finds Fitness tasks.
@@ -110,8 +113,8 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 - **Bring one back while typing:** once you've typed three letters in the add field, archived tasks that match show up under it ("In your archive"). Press ↓ to pick one and Return to restore it, or click it. Without ↓, Return adds your text as a new task as usual.
 
 **Needs you today** (the brief under the date):
-- On your first open each day it lists what's overdue, due today or High priority, e.g. "1 overdue · 2 due today". It's worked out by fixed rules, not AI.
-- **Show just these** narrows the list to them (Esc or **Show everything** to go back). × hides the brief until tomorrow.
+- On your first open each day it lists what's overdue, due today or High priority, and how many tasks are untouched for 30+ days, e.g. "1 overdue · 2 due today · 2 untouched". It's worked out by fixed rules, not AI.
+- **Show just these** narrows the list to the urgent ones (Esc or **Show everything** to go back). **Review** goes through overdue and untouched tasks one at a time (above). × hides the brief until tomorrow.
 - **Plan my day with Claude** (or ⇧⌘P) opens a new Claude chat with up to 15 of your open tasks typed in: titles, priority, deadlines and tags, never notes. You press send in Claude yourself.
 
 **Reminders:** Settings ▸ Reminders ▸ **Remind me about deadlines**. macOS asks for permission the first time. You get one notification a day at the time you choose (9:00 to start), only on days with something due or overdue. Open the app at least once a week to keep them coming.
@@ -119,6 +122,15 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 **Menu bar and Quick Add:**
 - The checklist icon in the menu bar opens a small panel: add a task, or tick off what needs you today.
 - ⌃⌥Space from any app opens a floating "Add a task" field. Return adds it, Esc closes it. Both can be turned off in Settings.
+
+**Deadlines in Apple Calendar** (off until you turn it on): Settings ▸ Calendar ▸ **Show deadlines in Calendar**. macOS asks for Calendar access the first time. The app then keeps its own calendar, "Super Simple Todo", with one all-day event per open task that has a deadline: the task's title only, no notes, tags or links. It's **On My Mac** unless you choose an account under **Where** (an iCloud account syncs it to your iPhone too). It only goes one way: change a date in this app, not in Calendar, where edits are replaced. Ticking, archiving or deleting a task, or removing its deadline, removes its event. Turning it off deletes that calendar (after asking); no other calendar is touched.
+
+**Siri, Shortcuts and Spotlight:** two actions, ready with no setup:
+- "Add a task to Super Simple Todo" (or "New Super Simple Todo task"): Siri asks what the task is, and `#tag`, `!!` and `@fri` work as in the add field. It answers with what it added, e.g. "Added “Buy printer ink” (Purchases, due today)."
+- "What's due in Super Simple Todo": reads out the morning brief's list.
+- Both appear in the Shortcuts app and in Spotlight (type "Add a task"). They run on this Mac without opening the window.
+
+**Desktop widget (Needs You Today):** right-click the desktop ▸ **Edit Widgets…**, search "Super Simple Todo", and drag Needs You Today out in small, medium or large. It shows what's overdue, due today or High priority, in the brief's order, with category colours. In medium and large, the circle on each row ticks the task off: it leaves the widget at once and is ticked in the app within seconds (or when you next open it). The widget refreshes whenever your tasks change and at midnight. It sees only titles, priorities, deadline days and categories, never notes or links.
 
 **Shortcuts** (also listed in Settings ▸ Keyboard Shortcuts):
 - ⌘N: new task (jumps to the add field)
@@ -161,6 +173,7 @@ A task that spans two areas goes under its main one; add the other angle as a pl
 **Settings (⌘, or the gear):**
 - **Hide done tasks.**
 - **Reminders:** on or off, and the time.
+- **Calendar:** show deadlines in Apple Calendar, and where (On My Mac or an account).
 - **Menu Bar and Quick Add:** show the menu bar icon; the ⌃⌥Space shortcut.
 - **Your Data:** what's stored and where, **Show in Finder**, **Export…**, the daily backups (**Show Backups**, **Restore…**) and **Delete All Data…** (it also deletes the backups; ⌘Z in the main window brings the rest back until you quit).
 - **Tags and Categories:** add, rename, delete, or drag to reorder. Click the dot beside a tag to give it a colour (making it a category), change the colour, or make it a plain tag again. Renaming or deleting updates every task that has it, and renaming also updates your history.
@@ -173,6 +186,7 @@ Everything stays on your Mac, in `~/Library/Application Support/Super Simple Tod
 - `Tags.json`: your tags, in order
 - `Categories.json`: which tags are categories, and their colours
 - `Activity.json`: the history behind the Activity tab
+- `Widget/Snapshot.json` and `Widget/Ticks.json`: what the desktop widget shows (titles, priority, deadline day, category; no notes or links) and the ticks it hands back
 
 The app saves after every change, in the background, and waits for the last save when you quit. If a save ever fails (a full disk, a locked folder), an alert says so and the footer shows **Not saved** until it works again; your changes stay in the window meanwhile, and **Export…** saves a copy elsewhere. If a file is ever damaged and can't be read, the app keeps it as `Tasks.unreadable-<date>.json` (or the equivalent for the other files) and starts fresh, rather than overwriting it.
 

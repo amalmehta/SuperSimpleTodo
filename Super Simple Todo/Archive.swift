@@ -49,7 +49,7 @@ enum ArchiveSearch {
     }
 }
 
-/// Open tasks nobody has touched for a while, which the list offers to archive.
+/// Open tasks nobody has touched for a while, which the brief counts and Review goes through.
 enum StaleTasks {
     /// A task counts as untouched after this many days without being added, edited, ticked or restored.
     static let days = 30
@@ -61,25 +61,11 @@ enum StaleTasks {
             .sorted { $0.lastActive < $1.lastActive }
     }
 
-    /// The nudge shows while some untouched task wasn't already there when you chose Not Now.
-    static func shouldNudge(stale: [UUID], dismissed: Set<UUID>) -> Bool {
-        stale.contains { !dismissed.contains($0) }
-    }
-
-    /// "Fix bike, Learn Rust and 3 more" for the nudge.
+    /// "Fix bike, Learn Rust and 3 more" for the brief.
     static func summary(_ titles: [String], shown: Int = 2) -> String {
         guard titles.count > shown else {
             return titles.count == 2 ? "\(titles[0]) and \(titles[1])" : titles.joined(separator: ", ")
         }
         return titles.prefix(shown).joined(separator: ", ") + " and \(titles.count - shown) more"
-    }
-
-    /// The dismissed IDs as stored in UserDefaults (space-separated UUIDs).
-    static func decode(_ stored: String) -> Set<UUID> {
-        Set(stored.split(separator: " ").compactMap { UUID(uuidString: String($0)) })
-    }
-
-    static func encode(_ ids: Set<UUID>) -> String {
-        ids.map(\.uuidString).sorted().joined(separator: " ")
     }
 }

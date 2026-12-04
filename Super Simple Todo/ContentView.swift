@@ -68,7 +68,6 @@ struct TasksView: View {
     @FocusState private var searchFocused: Bool
     @FocusState private var archiveListFocused: Bool
     /// The untouched tasks showing when you chose Not Now; the nudge returns once another one appears.
-    @AppStorage("dismissedStaleTasks") private var dismissedStale = ""
     /// The day the morning brief was closed ("yyyy-MM-dd"); it stays closed for the rest of that day.
     @AppStorage(Prefs.briefClosedDay) private var briefClosedDay = ""
     /// True while the list shows only what needs you today ("Show just these").
@@ -117,11 +116,10 @@ struct TasksView: View {
         ArchiveSearch.filter(store.tasks, query: archiveQuery)
     }
 
-    /// Open tasks untouched for `StaleTasks.days` days, if the nudge should offer them.
-    private var staleToOffer: [TaskItem] {
-        let stale = StaleTasks.find(in: store.tasks)
-        let shouldNudge = StaleTasks.shouldNudge(stale: stale.map(\.id), dismissed: StaleTasks.decode(dismissedStale))
-        return shouldNudge ? stale : []
+    /// Open tasks untouched for `StaleTasks.days` days that the brief doesn't already list as urgent.
+    private func untouched(besides urgent: [TaskItem]) -> [TaskItem] {
+        let ids = Set(urgent.map(\.id))
+        return StaleTasks.find(in: store.tasks).filter { !ids.contains($0.id) }
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -149,7 +147,7 @@ struct TasksView: View {
             }
     }
 
-    /// Opens the review on every untouched task, including ones the bar was told Not Now about.
+    /// Opens the review on every overdue and untouched task.
     private func startReview() {
         let session = ReviewSession(tasks: store.tasks)
         guard session.count > 0 else { return NSSound.beep() }
@@ -284,10 +282,12 @@ struct TasksView: View {
         .padding(.bottom, 8)
 
         let urgent = needsYou
-        if !urgent.isEmpty, briefClosedDay != Brief.dayKey() || focusNeedsYou {
-            MorningBrief(tasks: urgent, focused: focusNeedsYou, onFocus: {
+        let stale = untouched(besides: urgent)
+        if !urgent.isEmpty || !stale.isEmpty, briefClosedDay != Brief.dayKey() || focusNeedsYou {
+            MorningBrief(tasks: urgent, untouched: stale, canReview: !ReviewSession.candidates(in: store.tasks).isEmpty,
+                         focused: focusNeedsYou, onFocus: {
                 withAnimation(motion) { focusNeedsYou.toggle() }
-            }, onPlan: {
+            }, onReview: startReview, onPlan: {
                 openURL(NextStep.planURL(for: store.tasks))
             }, onClose: {
                 withAnimation(motion) {
@@ -319,18 +319,6 @@ struct TasksView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 6)
         .zIndex(1)   // the suggestions float over the list below
-
-        let stale = staleToOffer
-        if !stale.isEmpty {
-            StaleNudge(tasks: stale, onReview: startReview, onArchive: {
-                archive(Set(stale.map(\.id)), actionName: "Archive Untouched Tasks")
-            }, onDismiss: {
-                withAnimation(motion) { dismissedStale = StaleTasks.encode(Set(stale.map(\.id))) }
-            })
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
-            .transition(.opacity.combined(with: .move(edge: .top)))
-        }
 
         if let tag = tagFilter.tag {
             HStack(spacing: 6) {
@@ -1104,9 +1092,15 @@ struct EditorialHeader: View {
 /// What needs you today: a quiet block with counts, the first few titles, "Show just these",
 /// "Plan my day" and ×. Closing it hides it until tomorrow.
 struct MorningBrief: View {
+    /// Overdue, due today or High priority.
     let tasks: [TaskItem]
+    /// Untouched for 30+ days and not already in `tasks`.
+    let untouched: [TaskItem]
+    /// Something is overdue or untouched, so Review has tasks to go through.
+    let canReview: Bool
     let focused: Bool
     let onFocus: () -> Void
+    let onReview: () -> Void
     let onPlan: () -> Void
     let onClose: () -> Void
 
@@ -1114,7 +1108,7 @@ struct MorningBrief: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Needs you today").font(.system(.headline, design: .serif))
-                Text(Brief.summary(tasks)).font(.caption).foregroundStyle(.secondary)
+                Text(Brief.summary(tasks, untouched: untouched.count)).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
@@ -1122,12 +1116,19 @@ struct MorningBrief: View {
                     .help("Hide until tomorrow")
                     .accessibilityLabel("Hide the brief until tomorrow")
             }
-            Text(StaleTasks.summary(tasks.map(\.title), shown: 3))
+            Text(StaleTasks.summary((tasks + untouched).map(\.title), shown: 3))
                 .font(.callout)
                 .lineLimit(2)
             HStack(spacing: 14) {
-                Button(focused ? "Show everything" : "Show just these", action: onFocus)
-                    .help(focused ? "Back to the whole list (Esc)" : "Only overdue, due today and High priority tasks")
+                if !tasks.isEmpty {
+                    Button(focused ? "Show everything" : "Show just these", action: onFocus)
+                        .help(focused ? "Back to the whole list (Esc)" : "Only overdue, due today and High priority tasks")
+                }
+                if canReview {
+                    Button("Review", action: onReview)
+                        .fontWeight(.medium)
+                        .help("Go through overdue and untouched tasks one at a time: today, keep, snooze, done or archive")
+                }
                 Button(action: onPlan) { Label("Plan my day with Claude", systemImage: "sparkle") }
                     .help("Opens a new Claude chat with your open tasks typed in (no notes). Nothing is sent until you press send (⇧⌘P).")
             }
@@ -1225,6 +1226,7 @@ struct AddTaskField: View {
     @State private var restoreHighlight: Int?
     /// The text when Esc closed the suggestions; they stay closed until it changes.
     @State private var dismissedText: String?
+    @Environment(\.categoryColors) private var colors
 
     private var query: String? {
         guard focused.wrappedValue, dismissedText != text else { return nil }
@@ -1244,6 +1246,12 @@ struct AddTaskField: View {
     private var restoreMatches: [TaskItem] {
         guard focused.wrappedValue, dismissedText != text, suggestions.isEmpty else { return [] }
         return ArchiveSearch.restoreSuggestions(for: text, in: archived)
+    }
+
+    /// A category the typed words point to, offered as a chip (Tab adds it), while nothing else is open.
+    private var categorySuggestion: String? {
+        guard focused.wrappedValue, dismissedText != text, suggestions.isEmpty, restoreMatches.isEmpty else { return nil }
+        return CategorySuggest.suggest(for: text, tasks: tasks + archived, categories: Array(colors.keys))
     }
 
     var body: some View {
@@ -1277,8 +1285,13 @@ struct AddTaskField: View {
                     return .handled
                 }
                 .onKeyPress(.tab) {
-                    guard let current else { return .ignored }
-                    accept(current)
+                    if let current {
+                        accept(current)
+                    } else if let category = categorySuggestion {
+                        text = CategorySuggest.accept(category, in: text)
+                    } else {
+                        return .ignored
+                    }
                     return .handled
                 }
                 .onKeyPress(.return) {
@@ -1294,13 +1307,23 @@ struct AddTaskField: View {
                     return .handled
                 }
                 .onKeyPress(.escape) {
-                    if suggestions.isEmpty && restoreMatches.isEmpty { onEscape() } else { dismissedText = text }
+                    if suggestions.isEmpty && restoreMatches.isEmpty && categorySuggestion == nil {
+                        onEscape()
+                    } else {
+                        dismissedText = text
+                    }
                     return .handled
                 }
                 .onChange(of: text) {
                     highlighted = 0
                     restoreHighlight = nil
                 }
+            if let category = categorySuggestion {
+                CategoryChip(name: category, color: colors[category]) {
+                    text = CategorySuggest.accept(category, in: text)
+                }
+                .transition(.opacity)
+            }
         }
         .padding(.vertical, 8)
         .overlay(alignment: .bottom) {
@@ -1332,6 +1355,34 @@ struct AddTaskField: View {
     private func accept(_ tag: String) {
         text = TagAutocomplete.accept(tag, in: text)
         dismissedText = nil
+    }
+}
+
+/// The add field's suggested category: its colour dot, its name and ⇥. Click or Tab adds it.
+private struct CategoryChip: View {
+    let name: String
+    let color: CategoryColor?
+    let onAccept: () -> Void
+
+    var body: some View {
+        Button(action: onAccept) {
+            HStack(spacing: 4) {
+                Circle().fill(color?.color ?? Theme.accent).frame(width: 7, height: 7)
+                Text(name)
+                Text("⇥").foregroundStyle(.tertiary)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .overlay(Capsule().stroke(Theme.hairline))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Add the \(name) category (Tab). Suggested from the words you typed and how you've sorted similar tasks before; Esc hides it.")
+        .accessibilityLabel("Suggested category: \(name)")
+        .accessibilityHint("Press Tab to add it")
     }
 }
 

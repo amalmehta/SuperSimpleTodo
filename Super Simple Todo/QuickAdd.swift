@@ -8,9 +8,18 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = TaskStore()
+    /// Settings ▸ Calendar: deadlines mirrored into a calendar of the app's own.
+    let calendarSyncer = CalendarSyncer()
+    /// The desktop widget's snapshot and the ticks it hands back.
+    private lazy var widget = WidgetBridge(folder: store.widgetFolder)
     private var cancellables = Set<AnyCancellable>()
     private var hotKey: GlobalHotKey?
     private lazy var quickAdd = QuickAddPanel(store: store)
+
+    override init() {
+        super.init()
+        IntentsBridge.store = store   // Siri, Shortcuts and Spotlight actions work on this store
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // For screenshots and checks: `--args -Appearance dark` (or light) overrides the system look.
@@ -29,8 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Timer.publish(every: 60, on: .main, in: .common).autoconnect()
             .merge(with: NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).map { _ in Date() })
             .sink { [weak self] _ in
-                self?.store.wakeSnoozed()
-                self?.store.backUpIfNeeded()
+                guard let self else { return }
+                store.wakeSnoozed()
+                store.backUpIfNeeded()
+                widget.update(from: store)   // a new day can bring tasks within the widget's week
             }
             .store(in: &cancellables)
         // A save that fails (disk full, folder locked) is said out loud once, instead of only in the log.
@@ -49,6 +60,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateHotKey() }
+            .store(in: &cancellables)
+        // Calendar follows the tasks a second after changes settle (Settings syncs straight away when
+        // you turn it on or choose another account).
+        store.$tasks
+            .debounce(for: .seconds(1), scheduler: RunLoop.main)
+            .sink { [weak self] tasks in self?.calendarSyncer.sync(tasks) }
+            .store(in: &cancellables)
+        // The desktop widget: its snapshot follows the tasks, and its ticks come back within seconds.
+        widget.update(from: store)
+        widget.watch { [weak self] in
+            guard let self else { return }
+            widget.applyTicks(to: store)
+        }
+        store.$tasks
+            .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                widget.update(from: store)
+            }
             .store(in: &cancellables)
         updateHotKey()
     }

@@ -173,14 +173,7 @@ final class ArchiveTests: XCTestCase {
         XCTAssertTrue(StaleTasks.find(in: store.tasks).isEmpty)
     }
 
-    func testNudgeReturnsOnlyForANewlyStaleTask() {
-        let a = UUID(), b = UUID()
-        XCTAssertTrue(StaleTasks.shouldNudge(stale: [a], dismissed: []))
-        XCTAssertFalse(StaleTasks.shouldNudge(stale: [a], dismissed: [a]))
-        XCTAssertTrue(StaleTasks.shouldNudge(stale: [a, b], dismissed: [a]))
-        XCTAssertFalse(StaleTasks.shouldNudge(stale: [], dismissed: [a]))
-        XCTAssertEqual(StaleTasks.decode(StaleTasks.encode([a, b])), [a, b])
-        XCTAssertEqual(StaleTasks.decode("junk \(a.uuidString)"), [a])
+    func testTitleSummaryForTheBrief() {
         XCTAssertEqual(StaleTasks.summary(["Fix bike"]), "Fix bike")
         XCTAssertEqual(StaleTasks.summary(["Fix bike", "Learn Rust"]), "Fix bike and Learn Rust")
         XCTAssertEqual(StaleTasks.summary(["A", "B", "C", "D"]), "A, B and 2 more")

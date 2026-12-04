@@ -29,16 +29,19 @@ enum CategoryColor: String, Codable, CaseIterable, Identifiable {
         return image
     }
 
-    var color: Color {
+    var color: Color { .dynamic(light: hex.light, dark: hex.dark) }
+
+    /// The sRGB values behind `color`, also handed to the desktop widget.
+    var hex: (light: UInt32, dark: UInt32) {
         switch self {
-        case .blue: .dynamic(light: 0x355E85, dark: 0x8AB4D8)
-        case .indigo: .dynamic(light: 0x4E4FA0, dark: 0xA3A6F0)
-        case .teal: .dynamic(light: 0x22675F, dark: 0x77C2BA)
-        case .green: .dynamic(light: 0x3D672C, dark: 0x9DCB85)
-        case .olive: .dynamic(light: 0x5E6420, dark: 0xBFC27A)
-        case .amber: .dynamic(light: 0x7A580A, dark: 0xE0B65A)
-        case .rose: .dynamic(light: 0x9C3A55, dark: 0xF0919F)
-        case .plum: .dynamic(light: 0x7C3D88, dark: 0xD69ADB)
+        case .blue: (0x355E85, 0x8AB4D8)
+        case .indigo: (0x4E4FA0, 0xA3A6F0)
+        case .teal: (0x22675F, 0x77C2BA)
+        case .green: (0x3D672C, 0x9DCB85)
+        case .olive: (0x5E6420, 0xBFC27A)
+        case .amber: (0x7A580A, 0xE0B65A)
+        case .rose: (0x9C3A55, 0xF0919F)
+        case .plum: (0x7C3D88, 0xD69ADB)
         }
     }
 }

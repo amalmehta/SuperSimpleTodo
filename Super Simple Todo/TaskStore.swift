@@ -311,7 +311,8 @@ final class TaskStore: ObservableObject {
         }
     }
 
-    /// Archives tasks until a day, when `wakeSnoozed` brings them back onto the list by itself.
+    /// Archives tasks until a day, when `wakeSnoozed` brings them back onto the list by itself. A deadline
+    /// before that day moves to it, so the task doesn't come back already overdue.
     func snooze(_ ids: Set<UUID>, until day: Date, now: Date = Date(), calendar: Calendar = .current) {
         let until = calendar.startOfDay(for: day)
         let indices = tasks.indices.filter { ids.contains(tasks[$0].id) && !tasks[$0].isDone }
@@ -320,6 +321,8 @@ final class TaskStore: ObservableObject {
             for i in indices {
                 tasks[i].archivedAt = tasks[i].archivedAt ?? now
                 tasks[i].snoozedUntil = until
+                // It comes back due that day at the earliest, never already overdue.
+                if let deadline = tasks[i].deadline, deadline < until { tasks[i].deadline = until }
             }
         }
     }
@@ -863,6 +866,9 @@ final class TaskStore: ObservableObject {
 
     /// Where the daily copies go: a Backups folder beside the data.
     var backupFolder: URL { DailyBackup.folder(for: fileURL) }
+
+    /// Where the desktop widget's snapshot and ticks live, beside the tasks.
+    var widgetFolder: URL { fileURL.deletingLastPathComponent().appendingPathComponent("Widget", isDirectory: true) }
 
     /// Writes today's backup if there isn't one yet (checked once a day). An empty store isn't backed
     /// up, so after Delete All nothing pushes good copies out.

@@ -199,8 +199,9 @@ final class TaskStoreTests: XCTestCase {
     private func installSectionsFixture() throws -> URL {
         let dir = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/SectionsVersion")
+        // Read from the test bundle's copy, not the source folder: a fresh ad-hoc build reading the
+        // project folder (on the Desktop) can wait on a macOS folder-access check.
+        let fixture = try XCTUnwrap(Bundle(for: TaskStoreTests.self).resourceURL)
         for name in ["Tasks.json", "Sections.json", "Activity.json"] {
             try FileManager.default.copyItem(at: fixture.appendingPathComponent(name),
                                              to: dir.appendingPathComponent(name))
