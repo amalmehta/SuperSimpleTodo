@@ -4,11 +4,12 @@ import SwiftUI
 /// tinted label, and Activity shows how finished tasks split across them.
 ///
 /// Related areas share a hue family, so the colours group the way the areas do: blues for things
-/// you owe (Work, Learning, Home), green for Health, warm tones for free time (Fun, Hobbies, People).
-/// Each text colour reads at 4.5:1 or better on its own tinted chip in light and dark mode, and the
-/// closest pair (blue and indigo) is about 10 CIEDE2000 apart, which is easy to tell apart at a glance.
+/// you owe (Work, Learning, Home), green for Health, olive for errands and money (Purchases), warm
+/// tones for free time (Fun, Hobbies, People). Each text colour reads at 4.5:1 or better on its own
+/// tinted chip in light and dark mode, and the closest pairs (blue and indigo, olive and green) are
+/// about 10 CIEDE2000 apart, which is easy to tell apart at a glance.
 enum CategoryColor: String, Codable, CaseIterable, Identifiable {
-    case blue, indigo, teal, green, amber, rose, plum
+    case blue, indigo, teal, green, olive, amber, rose, plum
 
     var id: String { rawValue }
 
@@ -28,15 +29,19 @@ enum CategoryColor: String, Codable, CaseIterable, Identifiable {
         return image
     }
 
-    var color: Color {
+    var color: Color { .dynamic(light: hex.light, dark: hex.dark) }
+
+    /// The sRGB values behind `color`, also handed to the desktop widget.
+    var hex: (light: UInt32, dark: UInt32) {
         switch self {
-        case .blue: .dynamic(light: 0x355E85, dark: 0x8AB4D8)
-        case .indigo: .dynamic(light: 0x4E4FA0, dark: 0xA3A6F0)
-        case .teal: .dynamic(light: 0x22675F, dark: 0x77C2BA)
-        case .green: .dynamic(light: 0x3D672C, dark: 0x9DCB85)
-        case .amber: .dynamic(light: 0x7A580A, dark: 0xE0B65A)
-        case .rose: .dynamic(light: 0x9C3A55, dark: 0xF0919F)
-        case .plum: .dynamic(light: 0x7C3D88, dark: 0xD69ADB)
+        case .blue: (0x355E85, 0x8AB4D8)
+        case .indigo: (0x4E4FA0, 0xA3A6F0)
+        case .teal: (0x22675F, 0x77C2BA)
+        case .green: (0x3D672C, 0x9DCB85)
+        case .olive: (0x5E6420, 0xBFC27A)
+        case .amber: (0x7A580A, 0xE0B65A)
+        case .rose: (0x9C3A55, 0xF0919F)
+        case .plum: (0x7C3D88, 0xD69ADB)
         }
     }
 }
@@ -45,8 +50,12 @@ enum Categories {
     /// The categories a first launch of this version starts with, in order.
     static let starter: [(name: String, color: CategoryColor)] = [
         ("Work", .blue), ("Learning", .indigo), ("Home", .teal), ("Health", .green),
-        ("Fun", .amber), ("Hobbies", .rose), ("People", .plum),
+        ("Purchases", .olive), ("Fun", .amber), ("Hobbies", .rose), ("People", .plum),
     ]
+    /// Starter categories added after the first set, which existing data gets once (per data folder):
+    /// coloured if the tag exists, added after the other categories if not. Never re-added once offered,
+    /// so deleting one keeps it gone. Purchases came on 2026-12-02.
+    static let addedLater: [(name: String, color: CategoryColor)] = [("Purchases", .olive)]
     /// Earlier starter tags that become a starter category (renamed on tasks and in history).
     static let folds = ["Fitness": "Health", "Study": "Learning"]
 }

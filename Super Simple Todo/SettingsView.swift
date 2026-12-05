@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: TaskStore
+    @EnvironmentObject private var calendarSyncer: CalendarSyncer
     @AppStorage("hideDoneTasks") private var hideDoneTasks = false
     @State private var newTag = ""
     @State private var renaming: String?
@@ -55,6 +56,7 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            CalendarSettingsSection()
             Section {
                 Toggle("Show in the menu bar", isOn: $showMenuBar)
                 Toggle("Quick Add from any app with \u{2303}\u{2325}Space", isOn: $quickAddHotKey)
@@ -127,7 +129,9 @@ struct SettingsView: View {
                     Label("Stored only on this Mac, in your Library folder:", systemImage: "lock")
                     Text("Tasks.json (\(store.tasks.count) tasks, with notes), Tags.json (\(store.tags.count) tags), Categories.json (\(store.categories.count) categories) and Activity.json (\(store.events.count) actions).")
                         .foregroundStyle(.secondary)
-                    Text("Nothing is sent anywhere by the app: no account, no analytics, no network. Ask Claude and Plan my day open Claude with task titles typed in (never notes); you choose whether to press send. Reminders are scheduled by macOS on this Mac.")
+                    Text(backupLine)
+                        .foregroundStyle(.secondary)
+                    Text("Nothing is sent anywhere by the app: no account, no analytics, no network. Ask Claude and Plan my day open Claude with task titles typed in (never notes); you choose whether to press send. Reminders are scheduled by macOS on this Mac. Calendar, if you turn it on, holds deadline titles and days in the account you choose there. The desktop widget reads a small copy of open titles (no notes) kept beside your data, and Siri reads titles aloud when you ask what's due.")
                         .foregroundStyle(.secondary)
                 }
                 .font(.callout)
@@ -137,6 +141,19 @@ struct SettingsView: View {
                         NSWorkspace.shared.activateFileViewerSelecting([TaskStore.defaultFileURL])
                     }
                     Button("Export…") { BackupPanels.export(store) }
+                }
+                HStack {
+                    Button("Show Backups") {
+                        let folder = store.backupFolder
+                        if FileManager.default.fileExists(atPath: folder.path) {
+                            NSWorkspace.shared.activateFileViewerSelecting([DailyBackup.files(in: folder).last ?? folder])
+                        } else {
+                            NSSound.beep()
+                        }
+                    }
+                    .help("The daily copies, newest last")
+                    Button("Restore…") { BackupPanels.importFile(into: store, from: store.backupFolder) }
+                        .help("Pick a daily copy, then Merge or Replace (\u{2318}Z undoes it)")
                     Spacer()
                     Button("Delete All Data…", role: .destructive) { confirmDeleteAll = true }
                 }
@@ -155,9 +172,14 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .confirmationDialog("Delete all your data?", isPresented: $confirmDeleteAll) {
-            Button("Delete Everything", role: .destructive) { store.deleteAll() }
+            Button("Delete Everything", role: .destructive) {
+                store.deleteAll()
+                store.deleteBackups()
+                calendarSyncer.removeCalendar()
+                UserDefaults.standard.set(false, forKey: CalendarSyncer.onKey)
+            }
         } message: {
-            Text("This deletes every task (archived ones too), tag and history entry from this Mac. Export first if you want a copy. Until you quit, \u{2318}Z in the main window brings it back.")
+            Text("This deletes every task (archived ones too), tag and history entry from this Mac, the daily backups, and the Super Simple Todo calendar if Calendar is on. Export first if you want a copy. Until you quit, \u{2318}Z in the main window brings the tasks back, but not the backups.")
         }
         .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { store.clearHistory() }
@@ -165,6 +187,17 @@ struct SettingsView: View {
             Text("This removes every entry from the Activity tab. Your tasks aren't affected.")
         }
         .frame(width: 380)
+    }
+
+    /// "A copy is saved each day you open the app (the last 14 are kept). Latest: today."
+    private var backupLine: String {
+        let base = "A copy of everything is saved in Backups each day you open the app; the last \(DailyBackup.keep) are kept."
+        guard let latest = DailyBackup.files(in: store.backupFolder).last,
+              let key = DailyBackup.day(inFileName: latest.lastPathComponent),
+              let day = TaskItem.dayFormatter.date(from: key) else { return base + " None yet." }
+        let when = Calendar.current.isDateInToday(day) ? "today"
+            : day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        return base + " Latest: \(when)."
     }
 
     /// Key symbols spelled out for VoiceOver ("⇧⌘⌫" → "Shift Command Delete").
@@ -212,5 +245,88 @@ struct SettingsView: View {
     private func commitRename() {
         if let old = renaming { store.renameTag(old, to: renameText) }
         renaming = nil
+    }
+}
+
+/// Settings ▸ Calendar: turn on deadlines in Calendar, choose the account (On My Mac when macOS offers
+/// it), see how many are there, and turn it off (which removes the app's calendar).
+private struct CalendarSettingsSection: View {
+    @EnvironmentObject private var store: TaskStore
+    @EnvironmentObject private var syncer: CalendarSyncer
+    @AppStorage(CalendarSyncer.onKey) private var isOn = false
+    @AppStorage(CalendarSyncer.placeKey) private var placeID = ""
+    @State private var places: [CalendarPlace] = []
+    @State private var blocked = false
+    @State private var confirmOff = false
+
+    private var place: CalendarPlace? { places.first { $0.id == placeID } }
+
+    private var toggle: Binding<Bool> {
+        Binding(get: { isOn }, set: { on in
+            if on { turnOn() } else { confirmOff = true }
+        })
+    }
+
+    var body: some View {
+        Section {
+            Toggle("Show deadlines in Calendar", isOn: toggle)
+            if isOn {
+                Picker("Where", selection: $placeID) {
+                    if place == nil { Text("Choose\u{2026}").tag("") }
+                    ForEach(places) { Text($0.name).tag($0.id) }
+                }
+                .onChange(of: placeID) { old, _ in
+                    if !old.isEmpty { syncer.removeCalendar() }   // moving: the old calendar goes
+                    syncer.sync(store.tasks)
+                }
+                if place == nil {
+                    Text(places.contains(where: \.isOnThisMac) ? "Choose where the calendar goes."
+                         : "On My Mac isn't offered while iCloud calendars are on. Choose an account, or turn this off.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.terracotta)
+                } else if let place, !place.isOnThisMac {
+                    Text("\(place.name) keeps these titles and days on its servers and shows them on your other devices.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let problem = syncer.problem {
+                    Text(problem).font(.caption).foregroundStyle(Theme.terracotta)
+                } else if !syncer.status.isEmpty {
+                    Text(syncer.status).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if blocked {
+                Text("Calendar access is off for Super Simple Todo. Turn it on in System Settings \u{25B8} Privacy & Security \u{25B8} Calendars, then try again.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.terracotta)
+            }
+        } header: {
+            Text("Calendar")
+        } footer: {
+            Text("Open tasks with a deadline show as all-day events in a calendar of their own, \u{201C}Super Simple Todo\u{201D}, and follow your changes; finished and archived tasks leave it. Only titles and days go there, never notes or tags. Change tasks here: edits made in Calendar are put back.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .onAppear { places = syncer.places() }
+        .confirmationDialog("Remove the Super Simple Todo calendar?", isPresented: $confirmOff) {
+            Button("Remove Calendar", role: .destructive) {
+                syncer.removeCalendar()
+                isOn = false
+            }
+        } message: {
+            Text("Its events leave Calendar on every device that shows it. Your tasks and your other calendars aren't touched.")
+        }
+    }
+
+    private func turnOn() {
+        Task {
+            let allowed = await syncer.requestAccess()
+            blocked = !allowed
+            guard allowed else { return }
+            places = syncer.places()
+            if place == nil, let local = places.first(where: \.isOnThisMac) { placeID = local.id }
+            isOn = true
+            syncer.sync(store.tasks)
+        }
     }
 }

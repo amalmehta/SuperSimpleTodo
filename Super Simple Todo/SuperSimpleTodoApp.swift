@@ -46,6 +46,8 @@ struct SuperSimpleTodoApp: App {
                 Divider()
                 Button("Plan My Day with Claude") { NotificationCenter.default.post(name: .planDay, object: nil) }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Review Tasks…") { NotificationCenter.default.post(name: .reviewUntouched, object: nil) }
+                    .disabled(ReviewSession.candidates(in: store.tasks).isEmpty)
                 Divider()
                 Button("Archive Selected") { NotificationCenter.default.post(name: .archiveSelection, object: nil) }
                     .keyboardShortcut("a", modifiers: [.command, .control])
@@ -58,6 +60,7 @@ struct SuperSimpleTodoApp: App {
         Settings {
             SettingsView()
                 .environmentObject(store)
+                .environmentObject(appDelegate.calendarSyncer)
         }
 
         MenuBarExtra("Super Simple Todo", systemImage: "checklist", isInserted: $showMenuBar) {

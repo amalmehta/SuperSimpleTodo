@@ -8,9 +8,18 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = TaskStore()
+    /// Settings ▸ Calendar: deadlines mirrored into a calendar of the app's own.
+    let calendarSyncer = CalendarSyncer()
+    /// The desktop widget's snapshot and the ticks it hands back.
+    private lazy var widget = WidgetBridge(folder: store.widgetFolder)
     private var cancellables = Set<AnyCancellable>()
     private var hotKey: GlobalHotKey?
     private lazy var quickAdd = QuickAddPanel(store: store)
+
+    override init() {
+        super.init()
+        IntentsBridge.store = store   // Siri, Shortcuts and Spotlight actions work on this store
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // For screenshots and checks: `--args -Appearance dark` (or light) overrides the system look.
@@ -23,10 +32,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // clear) your real deadline reminders, which share this app's ID, and take the ⌃⌥Space hot key.
         guard !TaskStore.isTestHost else { return }
         store.wakeSnoozed()
-        // Once a minute and whenever you come back to the app: a snoozed task's day may have come.
+        store.backUpIfNeeded()
+        // Once a minute and whenever you come back to the app: a snoozed task's day may have come,
+        // and a new day needs its backup.
         Timer.publish(every: 60, on: .main, in: .common).autoconnect()
             .merge(with: NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).map { _ in Date() })
-            .sink { [weak self] _ in self?.store.wakeSnoozed() }
+            .sink { [weak self] _ in
+                guard let self else { return }
+                store.wakeSnoozed()
+                store.backUpIfNeeded()
+                widget.update(from: store)   // a new day can bring tasks within the widget's week
+            }
+            .store(in: &cancellables)
+        // A save that fails (disk full, folder locked) is said out loud once, instead of only in the log.
+        store.$saveProblem.removeDuplicates().compactMap { $0 }
+            .receive(on: RunLoop.main)
+            .sink { [weak self] problem in self?.showSaveProblem(problem) }
             .store(in: &cancellables)
         // Reschedule deadline notifications after changes settle (and when the settings change).
         // An hourly pass keeps the 7 days ahead filled while the app stays open.
@@ -40,7 +61,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateHotKey() }
             .store(in: &cancellables)
+        // Calendar follows the tasks a second after changes settle (Settings syncs straight away when
+        // you turn it on or choose another account).
+        store.$tasks
+            .debounce(for: .seconds(1), scheduler: RunLoop.main)
+            .sink { [weak self] tasks in self?.calendarSyncer.sync(tasks) }
+            .store(in: &cancellables)
+        // The desktop widget: its snapshot follows the tasks, and its ticks come back within seconds.
+        widget.update(from: store)
+        widget.watch { [weak self] in
+            guard let self else { return }
+            widget.applyTicks(to: store)
+        }
+        store.$tasks
+            .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                widget.update(from: store)
+            }
+            .store(in: &cancellables)
         updateHotKey()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        store.flush()   // the last change is on disk before the app goes
+    }
+
+    private func showSaveProblem(_ problem: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Your changes couldn't be saved"
+        alert.informativeText = problem + "\n\nThey're still here while the app stays open, and each new change "
+            + "tries again. Free some disk space or check the folder (Settings ▸ Your Data ▸ Show in Finder), "
+            + "then Try Again. Export… keeps a copy somewhere else now."
+        alert.addButton(withTitle: "Try Again")
+        alert.addButton(withTitle: "Export…")
+        alert.addButton(withTitle: "Later")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: store.retrySave()
+        case .alertSecondButtonReturn: BackupPanels.export(store)
+        default: break
+        }
     }
 
     private func rescheduleReminders() {

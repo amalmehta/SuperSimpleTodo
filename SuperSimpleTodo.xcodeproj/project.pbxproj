@@ -7,36 +7,53 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0C6CC7BBFEC2FCB10C25047E /* ReviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E96DD1170DC7A24ECD2AEE /* ReviewTests.swift */; };
 		0EF63B7DB5C2395701CD8155 /* Backup.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCC2BE36943CB901B54122BE /* Backup.swift */; };
+		10CC9F37F95CCA1068E25324 /* Todo Widget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FE64557AC5EDC55F168F567E /* Todo Widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		187C9CB934779CAE3FEAEC67 /* Saving.swift in Sources */ = {isa = PBXBuildFile; fileRef = 747806379D21BCFE6072B2FB /* Saving.swift */; };
 		1DAC45B5E3E784EFA9CD1D5A /* ArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B05AD143AFBCB5394A9EB7 /* ArchiveTests.swift */; };
 		216C09DAAECDB8D955FAF9CD /* ImprovementsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B7474366D0FA4ED6EA9DA4 /* ImprovementsTests.swift */; };
 		26F89EB921D97053B5D12A1B /* CategoriesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DC084B0DAB0C4DF381AE3D7 /* CategoriesTests.swift */; };
 		272C8AD36D2B1A82F2B024E4 /* TagFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AA18062DD439F42878E0F30 /* TagFilter.swift */; };
+		282FE8E8EB031113E61114B5 /* WidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D534457583F8E0A2D64893 /* WidgetBridge.swift */; };
 		39C29F084E17B95372650FA7 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAF3533D21A994BCAFB75626 /* Reminders.swift */; };
 		39E01B27BB98E2126C1091E7 /* Activity.json in Resources */ = {isa = PBXBuildFile; fileRef = FFFF8E00B1C14DF8D0AA7CD8 /* Activity.json */; };
 		42EDBABAC11D802FE3B10B1E /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F9FFBF8637E80591D36E53 /* ContentView.swift */; };
 		438C092AE6BFC742D3B19924 /* Categories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 830E5F468AF7F754E04B1686 /* Categories.swift */; };
+		449E59EC92072A2D536836EE /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F264C10E1E1562C178A0D714 /* WidgetViews.swift */; };
 		47137CB4C029C2560AA7C00E /* Brief.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1698272C7D7C747648230403 /* Brief.swift */; };
 		4AF8482342150264B145BE4D /* QuickAdd.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49FA56877708C02C82422CA3 /* QuickAdd.swift */; };
 		4D67932FC8F827C747B79456 /* SuperSimpleTodoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23E2A4DB495B241B6E245BDE /* SuperSimpleTodoApp.swift */; };
 		5147DE35BC6424A9E3EC42BB /* TaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9808950D578DA13F8A73D10E /* TaskStore.swift */; };
 		52726CA6CDA945DCA8C04F8A /* ActivityEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7586C6E06D71EE84F7287DCD /* ActivityEvent.swift */; };
 		52B196A8B2223214F10EC528 /* Archive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17710C8FE171008F9DDEBC09 /* Archive.swift */; };
+		5E1525245BF25A1C2F090426 /* WidgetAndIntentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F1ECD94EE499E6A20C1BC03 /* WidgetAndIntentsTests.swift */; };
 		6380DEFDD981F897E2DD36CC /* Sections.json in Resources */ = {isa = PBXBuildFile; fileRef = 2BDD13C0D740EB81D9C49777 /* Sections.json */; };
 		6BE93A6D7EF134BB4D524B54 /* Tasks.json in Resources */ = {isa = PBXBuildFile; fileRef = EF1F7A81E41291E0C2985D8E /* Tasks.json */; };
 		7741673805B4745E9698EE96 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 468031AAB8327D30F59723B9 /* Theme.swift */; };
+		776BE35DD959B975E1E6E60A /* Review.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF97A64969D5B891DF501AAB /* Review.swift */; };
+		7881972C99B71806E035BFE0 /* TaskIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DEDE56EF1D285DAFC4E5353 /* TaskIntents.swift */; };
 		7D79553163FE82B43969576D /* KeyboardControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = C515B68277FE9CF950BEDE18 /* KeyboardControl.swift */; };
 		83175DB434AB16781575BD5D /* TaskStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83E9C928D7617D53564A8163 /* TaskStoreTests.swift */; };
+		8691BD67B5404C67674B5A2B /* CalendarSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970AD66B781721B14B7DE1EC /* CalendarSync.swift */; };
 		88E6D1856BD255E9AEA7CFFE /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20DA89942E10BDA47779FAC5 /* ActivityView.swift */; };
+		90BD353ED7373EDE071DB8AA /* CategorySuggestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66198076A6583686D2AA75AA /* CategorySuggestTests.swift */; };
 		A8B7BD62047F2E7028AEDAB6 /* ArchiveViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D446239D47A1D07864A02B4B /* ArchiveViews.swift */; };
 		AF92B7DD1C5EE876366E9702 /* BackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A53F8697EB3AC3483C3BF1 /* BackupTests.swift */; };
+		B6126BA9AEA6C6B9A617153D /* SavingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 421B53F30D65D66254B0142B /* SavingTests.swift */; };
 		BAF3342410FEB9E6AE36DD9B /* TaskItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = E269F73FC4DF3EA0914538BD /* TaskItem.swift */; };
 		C5E344FBE0E3A71D7EB9A62C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E11A4C039F19F736A56402 /* SettingsView.swift */; };
+		C6DC349CBFAD320910C9A5D6 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9980A822D29B04B99E0B5388 /* WidgetSnapshot.swift */; };
 		D041756E1DFAE61E978981B0 /* BackupPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9873FE9FD67A478ADE25A12A /* BackupPanels.swift */; };
 		D5A4C194DFA3430EF48A0304 /* CalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 150A6A94380C2BB5A3FF9802 /* CalendarView.swift */; };
 		D7DA1025F10AB266B64A30FC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0F548FED8B18C149003FD219 /* Assets.xcassets */; };
+		DB4245BCE432B04960425A17 /* CalendarSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E92DD89C21F01B0D0B04DDD /* CalendarSyncTests.swift */; };
+		E24290B46EAEBCE30F5017F4 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F264C10E1E1562C178A0D714 /* WidgetViews.swift */; };
 		EA5C4F80F61986D8C4267A11 /* KeyboardControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBEC4CD155CD8438797D3900 /* KeyboardControlTests.swift */; };
+		F1C0560491BD733D3E873ED2 /* TodoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6153C367FC34CD57B4C6E584 /* TodoWidget.swift */; };
 		FCDFADEF76740614FE19EE44 /* TagFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2AED407C49970A8E1E1D3DD /* TagFilterTests.swift */; };
+		FDACDB45AAF4FDEBCE174BCC /* CategorySuggest.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF866532B2CF17C475073801 /* CategorySuggest.swift */; };
+		FE5BC4358E29D12CFBAB899F /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9980A822D29B04B99E0B5388 /* WidgetSnapshot.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -47,9 +64,31 @@
 			remoteGlobalIDString = 13CBCCF31F92A1A414DBB308;
 			remoteInfo = "Super Simple Todo";
 		};
+		D48402D79FC191FA424DD279 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1678E4B9AC7381F321A86CFD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E9E90FCFC02363975FB76E3;
+			remoteInfo = "Todo Widget";
+		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		536B62E7978053EE6654409F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				10CC9F37F95CCA1068E25324 /* Todo Widget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0DEDE56EF1D285DAFC4E5353 /* TaskIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskIntents.swift; sourceTree = "<group>"; };
 		0F548FED8B18C149003FD219 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		150A6A94380C2BB5A3FF9802 /* CalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarView.swift; sourceTree = "<group>"; };
 		1698272C7D7C747648230403 /* Brief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brief.swift; sourceTree = "<group>"; };
@@ -58,10 +97,19 @@
 		20DA89942E10BDA47779FAC5 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
 		23E2A4DB495B241B6E245BDE /* SuperSimpleTodoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuperSimpleTodoApp.swift; sourceTree = "<group>"; };
 		2BDD13C0D740EB81D9C49777 /* Sections.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Sections.json; sourceTree = "<group>"; };
+		34D534457583F8E0A2D64893 /* WidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridge.swift; sourceTree = "<group>"; };
 		3AA18062DD439F42878E0F30 /* TagFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagFilter.swift; sourceTree = "<group>"; };
+		421B53F30D65D66254B0142B /* SavingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavingTests.swift; sourceTree = "<group>"; };
 		468031AAB8327D30F59723B9 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		49FA56877708C02C82422CA3 /* QuickAdd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAdd.swift; sourceTree = "<group>"; };
+		5E7E9473E3EBED6BC9F28F89 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		5E92DD89C21F01B0D0B04DDD /* CalendarSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSyncTests.swift; sourceTree = "<group>"; };
+		6153C367FC34CD57B4C6E584 /* TodoWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodoWidget.swift; sourceTree = "<group>"; };
+		61E96DD1170DC7A24ECD2AEE /* ReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewTests.swift; sourceTree = "<group>"; };
 		64A53F8697EB3AC3483C3BF1 /* BackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupTests.swift; sourceTree = "<group>"; };
+		66198076A6583686D2AA75AA /* CategorySuggestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategorySuggestTests.swift; sourceTree = "<group>"; };
+		6F1ECD94EE499E6A20C1BC03 /* WidgetAndIntentsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetAndIntentsTests.swift; sourceTree = "<group>"; };
+		747806379D21BCFE6072B2FB /* Saving.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Saving.swift; sourceTree = "<group>"; };
 		7586C6E06D71EE84F7287DCD /* ActivityEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityEvent.swift; sourceTree = "<group>"; };
 		76B05AD143AFBCB5394A9EB7 /* ArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveTests.swift; sourceTree = "<group>"; };
 		830E5F468AF7F754E04B1686 /* Categories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Categories.swift; sourceTree = "<group>"; };
@@ -69,18 +117,25 @@
 		83E9C928D7617D53564A8163 /* TaskStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStoreTests.swift; sourceTree = "<group>"; };
 		86F9FFBF8637E80591D36E53 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8DC084B0DAB0C4DF381AE3D7 /* CategoriesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoriesTests.swift; sourceTree = "<group>"; };
+		970AD66B781721B14B7DE1EC /* CalendarSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSync.swift; sourceTree = "<group>"; };
 		9808950D578DA13F8A73D10E /* TaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStore.swift; sourceTree = "<group>"; };
 		9873FE9FD67A478ADE25A12A /* BackupPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupPanels.swift; sourceTree = "<group>"; };
+		9980A822D29B04B99E0B5388 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
 		BCC2BE36943CB901B54122BE /* Backup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Backup.swift; sourceTree = "<group>"; };
 		C515B68277FE9CF950BEDE18 /* KeyboardControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardControl.swift; sourceTree = "<group>"; };
+		CF866532B2CF17C475073801 /* CategorySuggest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategorySuggest.swift; sourceTree = "<group>"; };
 		D1B7474366D0FA4ED6EA9DA4 /* ImprovementsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImprovementsTests.swift; sourceTree = "<group>"; };
 		D2AED407C49970A8E1E1D3DD /* TagFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagFilterTests.swift; sourceTree = "<group>"; };
 		D446239D47A1D07864A02B4B /* ArchiveViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveViews.swift; sourceTree = "<group>"; };
 		E269F73FC4DF3EA0914538BD /* TaskItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskItem.swift; sourceTree = "<group>"; };
 		EBEC4CD155CD8438797D3900 /* KeyboardControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardControlTests.swift; sourceTree = "<group>"; };
 		EF1F7A81E41291E0C2985D8E /* Tasks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Tasks.json; sourceTree = "<group>"; };
+		EF97A64969D5B891DF501AAB /* Review.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Review.swift; sourceTree = "<group>"; };
+		F264C10E1E1562C178A0D714 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
 		F4C9209E4613E08CF06724A1 /* Super Simple Todo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Super Simple Todo.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		FAF3533D21A994BCAFB75626 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
+		FDAB6DD66E7DEDECCE512FA7 /* TodoWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TodoWidget.entitlements; sourceTree = "<group>"; };
+		FE64557AC5EDC55F168F567E /* Todo Widget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Todo Widget.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		FFFF8E00B1C14DF8D0AA7CD8 /* Activity.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Activity.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -88,8 +143,10 @@
 		0979254C7A5A8433D1AF1E97 = {
 			isa = PBXGroup;
 			children = (
+				4AD7491F4CC5371108FB4B47 /* Shared */,
 				102F7F30E2973CA4F2264CAF /* Super Simple Todo */,
 				4C13D63E07628FAE319A6380 /* Tests */,
+				EA410961DF7EC6628FD7FFB2 /* Widget */,
 				90503B91957660F9F5C2E9DE /* Products */,
 			);
 			sourceTree = "<group>";
@@ -105,18 +162,24 @@
 				BCC2BE36943CB901B54122BE /* Backup.swift */,
 				9873FE9FD67A478ADE25A12A /* BackupPanels.swift */,
 				1698272C7D7C747648230403 /* Brief.swift */,
+				970AD66B781721B14B7DE1EC /* CalendarSync.swift */,
 				150A6A94380C2BB5A3FF9802 /* CalendarView.swift */,
 				830E5F468AF7F754E04B1686 /* Categories.swift */,
+				CF866532B2CF17C475073801 /* CategorySuggest.swift */,
 				86F9FFBF8637E80591D36E53 /* ContentView.swift */,
 				C515B68277FE9CF950BEDE18 /* KeyboardControl.swift */,
 				49FA56877708C02C82422CA3 /* QuickAdd.swift */,
 				FAF3533D21A994BCAFB75626 /* Reminders.swift */,
+				EF97A64969D5B891DF501AAB /* Review.swift */,
+				747806379D21BCFE6072B2FB /* Saving.swift */,
 				18E11A4C039F19F736A56402 /* SettingsView.swift */,
 				23E2A4DB495B241B6E245BDE /* SuperSimpleTodoApp.swift */,
 				3AA18062DD439F42878E0F30 /* TagFilter.swift */,
+				0DEDE56EF1D285DAFC4E5353 /* TaskIntents.swift */,
 				E269F73FC4DF3EA0914538BD /* TaskItem.swift */,
 				9808950D578DA13F8A73D10E /* TaskStore.swift */,
 				468031AAB8327D30F59723B9 /* Theme.swift */,
+				34D534457583F8E0A2D64893 /* WidgetBridge.swift */,
 			);
 			path = "Super Simple Todo";
 			sourceTree = "<group>";
@@ -129,16 +192,30 @@
 			path = Fixtures;
 			sourceTree = "<group>";
 		};
+		4AD7491F4CC5371108FB4B47 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				9980A822D29B04B99E0B5388 /* WidgetSnapshot.swift */,
+				F264C10E1E1562C178A0D714 /* WidgetViews.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		4C13D63E07628FAE319A6380 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
 				76B05AD143AFBCB5394A9EB7 /* ArchiveTests.swift */,
 				64A53F8697EB3AC3483C3BF1 /* BackupTests.swift */,
+				5E92DD89C21F01B0D0B04DDD /* CalendarSyncTests.swift */,
 				8DC084B0DAB0C4DF381AE3D7 /* CategoriesTests.swift */,
+				66198076A6583686D2AA75AA /* CategorySuggestTests.swift */,
 				D1B7474366D0FA4ED6EA9DA4 /* ImprovementsTests.swift */,
 				EBEC4CD155CD8438797D3900 /* KeyboardControlTests.swift */,
+				61E96DD1170DC7A24ECD2AEE /* ReviewTests.swift */,
+				421B53F30D65D66254B0142B /* SavingTests.swift */,
 				D2AED407C49970A8E1E1D3DD /* TagFilterTests.swift */,
 				83E9C928D7617D53564A8163 /* TaskStoreTests.swift */,
+				6F1ECD94EE499E6A20C1BC03 /* WidgetAndIntentsTests.swift */,
 				450DEDD09BA72BE6EBED96B4 /* Fixtures */,
 			);
 			path = Tests;
@@ -149,6 +226,7 @@
 			children = (
 				F4C9209E4613E08CF06724A1 /* Super Simple Todo.app */,
 				83C7F8E5CC64A54784B00259 /* Tests.xctest */,
+				FE64557AC5EDC55F168F567E /* Todo Widget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -163,6 +241,16 @@
 			path = SectionsVersion;
 			sourceTree = "<group>";
 		};
+		EA410961DF7EC6628FD7FFB2 /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				5E7E9473E3EBED6BC9F28F89 /* Info.plist */,
+				FDAB6DD66E7DEDECCE512FA7 /* TodoWidget.entitlements */,
+				6153C367FC34CD57B4C6E584 /* TodoWidget.swift */,
+			);
+			path = Widget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -172,10 +260,12 @@
 			buildPhases = (
 				49C7928AA075007E267AE7DA /* Sources */,
 				96CDA54A6233CA2DA5553224 /* Resources */,
+				536B62E7978053EE6654409F /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				6B6EFFCF88DEF21DA6189BB1 /* PBXTargetDependency */,
 			);
 			name = "Super Simple Todo";
 			packageProductDependencies = (
@@ -183,6 +273,23 @@
 			productName = "Super Simple Todo";
 			productReference = F4C9209E4613E08CF06724A1 /* Super Simple Todo.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5E9E90FCFC02363975FB76E3 /* Todo Widget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10FD67930D12221920AA08E /* Build configuration list for PBXNativeTarget "Todo Widget" */;
+			buildPhases = (
+				F75B50FDC7941406DC60C2C3 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Todo Widget";
+			packageProductDependencies = (
+			);
+			productName = "Todo Widget";
+			productReference = FE64557AC5EDC55F168F567E /* Todo Widget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		AF1E716474069D11CBF239A7 /* Tests */ = {
 			isa = PBXNativeTarget;
@@ -229,6 +336,7 @@
 			projectRoot = "";
 			targets = (
 				13CBCCF31F92A1A414DBB308 /* Super Simple Todo */,
+				5E9E90FCFC02363975FB76E3 /* Todo Widget */,
 				AF1E716474069D11CBF239A7 /* Tests */,
 			);
 		};
@@ -267,18 +375,26 @@
 				0EF63B7DB5C2395701CD8155 /* Backup.swift in Sources */,
 				D041756E1DFAE61E978981B0 /* BackupPanels.swift in Sources */,
 				47137CB4C029C2560AA7C00E /* Brief.swift in Sources */,
+				8691BD67B5404C67674B5A2B /* CalendarSync.swift in Sources */,
 				D5A4C194DFA3430EF48A0304 /* CalendarView.swift in Sources */,
 				438C092AE6BFC742D3B19924 /* Categories.swift in Sources */,
+				FDACDB45AAF4FDEBCE174BCC /* CategorySuggest.swift in Sources */,
 				42EDBABAC11D802FE3B10B1E /* ContentView.swift in Sources */,
 				7D79553163FE82B43969576D /* KeyboardControl.swift in Sources */,
 				4AF8482342150264B145BE4D /* QuickAdd.swift in Sources */,
 				39C29F084E17B95372650FA7 /* Reminders.swift in Sources */,
+				776BE35DD959B975E1E6E60A /* Review.swift in Sources */,
+				187C9CB934779CAE3FEAEC67 /* Saving.swift in Sources */,
 				C5E344FBE0E3A71D7EB9A62C /* SettingsView.swift in Sources */,
 				4D67932FC8F827C747B79456 /* SuperSimpleTodoApp.swift in Sources */,
 				272C8AD36D2B1A82F2B024E4 /* TagFilter.swift in Sources */,
+				7881972C99B71806E035BFE0 /* TaskIntents.swift in Sources */,
 				BAF3342410FEB9E6AE36DD9B /* TaskItem.swift in Sources */,
 				5147DE35BC6424A9E3EC42BB /* TaskStore.swift in Sources */,
 				7741673805B4745E9698EE96 /* Theme.swift in Sources */,
+				282FE8E8EB031113E61114B5 /* WidgetBridge.swift in Sources */,
+				FE5BC4358E29D12CFBAB899F /* WidgetSnapshot.swift in Sources */,
+				E24290B46EAEBCE30F5017F4 /* WidgetViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -288,17 +404,37 @@
 			files = (
 				1DAC45B5E3E784EFA9CD1D5A /* ArchiveTests.swift in Sources */,
 				AF92B7DD1C5EE876366E9702 /* BackupTests.swift in Sources */,
+				DB4245BCE432B04960425A17 /* CalendarSyncTests.swift in Sources */,
 				26F89EB921D97053B5D12A1B /* CategoriesTests.swift in Sources */,
+				90BD353ED7373EDE071DB8AA /* CategorySuggestTests.swift in Sources */,
 				216C09DAAECDB8D955FAF9CD /* ImprovementsTests.swift in Sources */,
 				EA5C4F80F61986D8C4267A11 /* KeyboardControlTests.swift in Sources */,
+				0C6CC7BBFEC2FCB10C25047E /* ReviewTests.swift in Sources */,
+				B6126BA9AEA6C6B9A617153D /* SavingTests.swift in Sources */,
 				FCDFADEF76740614FE19EE44 /* TagFilterTests.swift in Sources */,
 				83175DB434AB16781575BD5D /* TaskStoreTests.swift in Sources */,
+				5E1525245BF25A1C2F090426 /* WidgetAndIntentsTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F75B50FDC7941406DC60C2C3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1C0560491BD733D3E873ED2 /* TodoWidget.swift in Sources */,
+				C6DC349CBFAD320910C9A5D6 /* WidgetSnapshot.swift in Sources */,
+				449E59EC92072A2D536836EE /* WidgetViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		6B6EFFCF88DEF21DA6189BB1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E9E90FCFC02363975FB76E3 /* Todo Widget */;
+			targetProxy = D48402D79FC191FA424DD279 /* PBXContainerItemProxy */;
+		};
 		DCC8545C9FDE545F73727B29 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 13CBCCF31F92A1A414DBB308 /* Super Simple Todo */;
@@ -317,6 +453,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Super Simple Todo";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Only when you turn on Settings ▸ Calendar: your tasks' deadlines go into a calendar of the app's own, as all-day events with the task's title.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -324,6 +461,26 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.amalmehta.SuperSimpleTodo;
 				PRODUCT_NAME = "Super Simple Todo";
 				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		40D6D154F72D120BB914A6C1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/TodoWidget.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.amalmehta.SuperSimpleTodo.Widget;
+				PRODUCT_NAME = "Todo Widget";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 			};
 			name = Release;
 		};
@@ -419,6 +576,26 @@
 			};
 			name = Release;
 		};
+		71F9AE0CB2AF4695F843F444 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/TodoWidget.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.amalmehta.SuperSimpleTodo.Widget;
+				PRODUCT_NAME = "Todo Widget";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
 		EF5F3556ADC859090D6C56D7 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -494,6 +671,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Super Simple Todo";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Only when you turn on Settings ▸ Calendar: your tasks' deadlines go into a calendar of the app's own, as all-day events with the task's title.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -530,6 +708,15 @@
 			buildConfigurations = (
 				EF5F3556ADC859090D6C56D7 /* Debug */,
 				57E54B5D461B5B1DFC012D00 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E10FD67930D12221920AA08E /* Build configuration list for PBXNativeTarget "Todo Widget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				71F9AE0CB2AF4695F843F444 /* Debug */,
+				40D6D154F72D120BB914A6C1 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

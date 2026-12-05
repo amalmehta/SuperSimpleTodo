@@ -14,6 +14,7 @@ final class ImprovementsTests: XCTestCase {
     }
 
     override func tearDown() {
+        FileSaver.flush()   // a background save can be mid-write
         try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent())
     }
 

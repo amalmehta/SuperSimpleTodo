@@ -12,7 +12,9 @@ targets:
   Super Simple Todo:
     type: application
     platform: macOS
-    sources: ["Super Simple Todo"]
+    sources: ["Super Simple Todo", Shared]
+    dependencies:
+      - target: Todo Widget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.amalmehta.SuperSimpleTodo
@@ -21,8 +23,34 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Super Simple Todo
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Only when you turn on Settings ▸ Calendar: your tasks' deadlines go into a calendar of the app's own, as all-day events with the task's title."
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: NO
+  # The desktop widget (Needs You Today). Sandboxed, as macOS requires of widgets, with one exception:
+  # it may read and write only the Widget folder beside your tasks (the snapshot, and the ticks it hands back).
+  Todo Widget:
+    type: app-extension
+    platform: macOS
+    sources: [Widget, Shared]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Super Simple Todo
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/TodoWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.temporary-exception.files.home-relative-path.read-write:
+          - "/Library/Application Support/Super Simple Todo/Widget/"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.amalmehta.SuperSimpleTodo.Widget
+        PRODUCT_NAME: Todo Widget
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO
+        SKIP_INSTALL: YES
   Tests:
     type: bundle.unit-test
     platform: macOS

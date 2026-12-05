@@ -21,9 +21,11 @@ enum BackupPanels {
         }
     }
 
-    static func importFile(into store: TaskStore) {
+    /// File ▸ Import…, or Settings ▸ Restore… (which opens on the daily backups folder).
+    static func importFile(into store: TaskStore, from folder: URL? = nil) {
         let panel = NSOpenPanel()
-        panel.title = "Import Tasks"
+        panel.title = folder == nil ? "Import Tasks" : "Restore from a Daily Backup"
+        panel.directoryURL = folder
         panel.prompt = "Import"
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false

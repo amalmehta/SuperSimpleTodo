@@ -7,6 +7,8 @@ extension Notification.Name {
     static let planDay = Notification.Name("SuperSimpleTodo.planDay")
     /// Shows the Tasks tab filtered to one category (object: its name). Sent from Activity's balance bar.
     static let showCategory = Notification.Name("SuperSimpleTodo.showCategory")
+    /// Opens the one-at-a-time review of untouched tasks (Tasks ▸ Review Untouched Tasks…).
+    static let reviewUntouched = Notification.Name("SuperSimpleTodo.reviewUntouched")
 }
 
 struct ContentView: View {
@@ -32,6 +34,7 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .newTask)) { _ in tab = "tasks" }
         .onReceive(NotificationCenter.default.publisher(for: .showCategory)) { _ in tab = "tasks" }
+        .onReceive(NotificationCenter.default.publisher(for: .reviewUntouched)) { _ in tab = "tasks" }
     }
 }
 
@@ -65,7 +68,6 @@ struct TasksView: View {
     @FocusState private var searchFocused: Bool
     @FocusState private var archiveListFocused: Bool
     /// The untouched tasks showing when you chose Not Now; the nudge returns once another one appears.
-    @AppStorage("dismissedStaleTasks") private var dismissedStale = ""
     /// The day the morning brief was closed ("yyyy-MM-dd"); it stays closed for the rest of that day.
     @AppStorage(Prefs.briefClosedDay) private var briefClosedDay = ""
     /// True while the list shows only what needs you today ("Show just these").
@@ -79,6 +81,8 @@ struct TasksView: View {
     @State private var noteText = ""
     /// The task the "Snooze ▸ Pick a Date…" sheet is for.
     @State private var snoozeTarget: TaskItem?
+    /// The untouched-task review while it's open.
+    @State private var review: ReviewSession?
 
     private var needsYou: [TaskItem] { Brief.needsYou(store.tasks) }
 
@@ -112,11 +116,10 @@ struct TasksView: View {
         ArchiveSearch.filter(store.tasks, query: archiveQuery)
     }
 
-    /// Open tasks untouched for `StaleTasks.days` days, if the nudge should offer them.
-    private var staleToOffer: [TaskItem] {
-        let stale = StaleTasks.find(in: store.tasks)
-        let shouldNudge = StaleTasks.shouldNudge(stale: stale.map(\.id), dismissed: StaleTasks.decode(dismissedStale))
-        return shouldNudge ? stale : []
+    /// Open tasks untouched for `StaleTasks.days` days that the brief doesn't already list as urgent.
+    private func untouched(besides urgent: [TaskItem]) -> [TaskItem] {
+        let ids = Set(urgent.map(\.id))
+        return StaleTasks.find(in: store.tasks).filter { !ids.contains($0.id) }
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -134,9 +137,27 @@ struct TasksView: View {
                 searchText = ""
                 tagFilter.show(name)
             }
+            .onReceive(NotificationCenter.default.publisher(for: .reviewUntouched)) { _ in startReview() }
+            .sheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } })) {
+                if let review {
+                    ReviewSheet(session: review)
+                        .environmentObject(store)
+                        .environment(\.categoryColors, store.categories)
+                }
+            }
     }
 
-    private var content: some View {
+    /// Opens the review on every overdue and untouched task.
+    private func startReview() {
+        let session = ReviewSession(tasks: store.tasks)
+        guard session.count > 0 else { return NSSound.beep() }
+        showingArchive = false
+        review = session
+    }
+
+    /// The screen, then its prompts and sheets, then its menu commands: three short chains, because one
+    /// long chain took the compiler over a minute to type-check.
+    private var screen: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showingArchive {
                 archiveScreen
@@ -167,6 +188,10 @@ struct TasksView: View {
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { celebrating = false }
             }
         }
+    }
+
+    private var withDialogs: some View {
+        screen
         .alert(linkTarget?.link == nil ? "Add Link" : "Edit Link",
                isPresented: Binding(get: { linkTarget != nil }, set: { if !$0 { linkTarget = nil } })) {
             TextField("https://…", text: $linkText)
@@ -189,6 +214,10 @@ struct TasksView: View {
         .sheet(item: $noteTarget) { task in
             NoteEditor(title: task.title, text: $noteText) { store.setNotes(noteText, for: task.id) }
         }
+    }
+
+    private var content: some View {
+        withDialogs
         .onReceive(NotificationCenter.default.publisher(for: .findTasks)) { _ in
             guard isActive, !showingArchive else { return }
             withAnimation(motion) { searching = true }
@@ -253,10 +282,12 @@ struct TasksView: View {
         .padding(.bottom, 8)
 
         let urgent = needsYou
-        if !urgent.isEmpty, briefClosedDay != Brief.dayKey() || focusNeedsYou {
-            MorningBrief(tasks: urgent, focused: focusNeedsYou, onFocus: {
+        let stale = untouched(besides: urgent)
+        if !urgent.isEmpty || !stale.isEmpty, briefClosedDay != Brief.dayKey() || focusNeedsYou {
+            MorningBrief(tasks: urgent, untouched: stale, canReview: !ReviewSession.candidates(in: store.tasks).isEmpty,
+                         focused: focusNeedsYou, onFocus: {
                 withAnimation(motion) { focusNeedsYou.toggle() }
-            }, onPlan: {
+            }, onReview: startReview, onPlan: {
                 openURL(NextStep.planURL(for: store.tasks))
             }, onClose: {
                 withAnimation(motion) {
@@ -288,18 +319,6 @@ struct TasksView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 6)
         .zIndex(1)   // the suggestions float over the list below
-
-        let stale = staleToOffer
-        if !stale.isEmpty {
-            StaleNudge(tasks: stale, onArchive: {
-                archive(Set(stale.map(\.id)), actionName: "Archive Untouched Tasks")
-            }, onDismiss: {
-                withAnimation(motion) { dismissedStale = StaleTasks.encode(Set(stale.map(\.id))) }
-            })
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
-            .transition(.opacity.combined(with: .move(edge: .top)))
-        }
 
         if let tag = tagFilter.tag {
             HStack(spacing: 6) {
@@ -334,6 +353,14 @@ struct TasksView: View {
             .buttonStyle(.borderless)
             .help(showingArchive ? "Back to your list (⇧⌘A or Esc)" : "Tasks you've parked or finished, ready to bring back (⇧⌘A)")
             Spacer()
+            if let problem = store.saveProblem {
+                Button { store.retrySave() } label: {
+                    Label("Not saved", systemImage: "exclamationmark.triangle")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Theme.terracotta)
+                .help("Your latest changes aren't on disk yet: \(problem) Click to try again.")
+            }
             if !showingArchive {
                 Button {
                     withAnimation(motion) { store.archiveDone() }
@@ -538,6 +565,8 @@ struct TasksView: View {
                         onTagTap: { tag in tagFilter.toggle(tag) },
                         onArchive: { archive([task.id]) },
                         onEditNote: { beginNote(task) },
+                        onMoveDeadline: { (day: Date?) in moveDeadline(task.id, to: day) },
+                        onPickDeadline: { deadlineTarget = task },
                         editor: editingID == task.id ? AnyView(editor) : nil)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
@@ -615,6 +644,10 @@ struct TasksView: View {
         DispatchQueue.main.async { editFocused = true }
     }
 
+    private func moveDeadline(_ id: UUID, to day: Date?) {
+        withAnimation(motion) { store.setDeadline(day, for: id) }
+    }
+
     private func beginNote(_ task: TaskItem) {
         noteText = task.notes ?? ""
         noteTarget = task
@@ -630,7 +663,7 @@ struct TasksView: View {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         let tomorrow = cal.date(byAdding: .day, value: 1, to: today)!
-        let monday = cal.nextDate(after: today, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime)!
+        let monday = ReviewSession.nextWeek(after: today, calendar: cal)
         let month = cal.date(from: cal.dateComponents([.year, .month], from: cal.date(byAdding: .month, value: 1, to: today)!))!
         Button("Tomorrow") { snooze(ids, until: tomorrow) }
         Button("Next Week (\(monday.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))))") { snooze(ids, until: monday) }
@@ -820,6 +853,9 @@ struct TaskRow: View {
     var onTagTap: ((String) -> Void)?
     var onArchive: (() -> Void)?
     var onEditNote: (() -> Void)?
+    /// Moving an overdue deadline from its label (nil removes it), and opening the date picker.
+    var onMoveDeadline: ((Date?) -> Void)?
+    var onPickDeadline: (() -> Void)?
     /// Shown instead of the title while renaming.
     var editor: AnyView?
     /// True once the pointer has rested on the row briefly (so sweeping past doesn't flicker).
@@ -897,7 +933,8 @@ struct TaskRow: View {
                         .accessibilityLabel("Repeats \(rule.name.lowercased())")
                 }
                 if let deadline = task.deadline {
-                    DeadlineLabel(deadline: deadline, isDone: task.isDone)
+                    DeadlineLabel(deadline: deadline, isDone: task.isDone, onMove: onMoveDeadline,
+                                  onPick: onPickDeadline)
                 }
             }
             // Labels and the date take their full width first; a long title wraps instead.
@@ -916,6 +953,15 @@ struct TaskRow: View {
             if let onRename { Button("Rename", action: onRename) }
             if let onEditNote { Button(task.notes == nil ? "Add Note" : "Edit Note", action: onEditNote) }
             if let onArchive { Button("Archive", action: onArchive) }
+            if let onMoveDeadline, !task.isDone, let deadline = task.deadline,
+               deadline < Calendar.current.startOfDay(for: Date()) {
+                // The red Overdue label's menu, for VoiceOver (the row reads as one element).
+                Button("Move Deadline to Today") { onMoveDeadline(Calendar.current.startOfDay(for: Date())) }
+                Button("Move Deadline to Tomorrow") {
+                    onMoveDeadline(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())))
+                }
+                Button("Remove Deadline") { onMoveDeadline(nil) }
+            }
             if let link = task.link {
                 Button(NextStep.linkLabel(link)) { NSWorkspace.shared.open(link) }
             } else if !task.isDone {
@@ -1046,9 +1092,15 @@ struct EditorialHeader: View {
 /// What needs you today: a quiet block with counts, the first few titles, "Show just these",
 /// "Plan my day" and ×. Closing it hides it until tomorrow.
 struct MorningBrief: View {
+    /// Overdue, due today or High priority.
     let tasks: [TaskItem]
+    /// Untouched for 30+ days and not already in `tasks`.
+    let untouched: [TaskItem]
+    /// Something is overdue or untouched, so Review has tasks to go through.
+    let canReview: Bool
     let focused: Bool
     let onFocus: () -> Void
+    let onReview: () -> Void
     let onPlan: () -> Void
     let onClose: () -> Void
 
@@ -1056,7 +1108,7 @@ struct MorningBrief: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Needs you today").font(.system(.headline, design: .serif))
-                Text(Brief.summary(tasks)).font(.caption).foregroundStyle(.secondary)
+                Text(Brief.summary(tasks, untouched: untouched.count)).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
@@ -1064,12 +1116,19 @@ struct MorningBrief: View {
                     .help("Hide until tomorrow")
                     .accessibilityLabel("Hide the brief until tomorrow")
             }
-            Text(StaleTasks.summary(tasks.map(\.title), shown: 3))
+            Text(StaleTasks.summary((tasks + untouched).map(\.title), shown: 3))
                 .font(.callout)
                 .lineLimit(2)
             HStack(spacing: 14) {
-                Button(focused ? "Show everything" : "Show just these", action: onFocus)
-                    .help(focused ? "Back to the whole list (Esc)" : "Only overdue, due today and High priority tasks")
+                if !tasks.isEmpty {
+                    Button(focused ? "Show everything" : "Show just these", action: onFocus)
+                        .help(focused ? "Back to the whole list (Esc)" : "Only overdue, due today and High priority tasks")
+                }
+                if canReview {
+                    Button("Review", action: onReview)
+                        .fontWeight(.medium)
+                        .help("Go through overdue and untouched tasks one at a time: today, keep, snooze, done or archive")
+                }
                 Button(action: onPlan) { Label("Plan my day with Claude", systemImage: "sparkle") }
                     .help("Opens a new Claude chat with your open tasks typed in (no notes). Nothing is sent until you press send (⇧⌘P).")
             }
@@ -1167,6 +1226,7 @@ struct AddTaskField: View {
     @State private var restoreHighlight: Int?
     /// The text when Esc closed the suggestions; they stay closed until it changes.
     @State private var dismissedText: String?
+    @Environment(\.categoryColors) private var colors
 
     private var query: String? {
         guard focused.wrappedValue, dismissedText != text else { return nil }
@@ -1186,6 +1246,12 @@ struct AddTaskField: View {
     private var restoreMatches: [TaskItem] {
         guard focused.wrappedValue, dismissedText != text, suggestions.isEmpty else { return [] }
         return ArchiveSearch.restoreSuggestions(for: text, in: archived)
+    }
+
+    /// A category the typed words point to, offered as a chip (Tab adds it), while nothing else is open.
+    private var categorySuggestion: String? {
+        guard focused.wrappedValue, dismissedText != text, suggestions.isEmpty, restoreMatches.isEmpty else { return nil }
+        return CategorySuggest.suggest(for: text, tasks: tasks + archived, categories: Array(colors.keys))
     }
 
     var body: some View {
@@ -1219,8 +1285,13 @@ struct AddTaskField: View {
                     return .handled
                 }
                 .onKeyPress(.tab) {
-                    guard let current else { return .ignored }
-                    accept(current)
+                    if let current {
+                        accept(current)
+                    } else if let category = categorySuggestion {
+                        text = CategorySuggest.accept(category, in: text)
+                    } else {
+                        return .ignored
+                    }
                     return .handled
                 }
                 .onKeyPress(.return) {
@@ -1236,13 +1307,23 @@ struct AddTaskField: View {
                     return .handled
                 }
                 .onKeyPress(.escape) {
-                    if suggestions.isEmpty && restoreMatches.isEmpty { onEscape() } else { dismissedText = text }
+                    if suggestions.isEmpty && restoreMatches.isEmpty && categorySuggestion == nil {
+                        onEscape()
+                    } else {
+                        dismissedText = text
+                    }
                     return .handled
                 }
                 .onChange(of: text) {
                     highlighted = 0
                     restoreHighlight = nil
                 }
+            if let category = categorySuggestion {
+                CategoryChip(name: category, color: colors[category]) {
+                    text = CategorySuggest.accept(category, in: text)
+                }
+                .transition(.opacity)
+            }
         }
         .padding(.vertical, 8)
         .overlay(alignment: .bottom) {
@@ -1274,6 +1355,34 @@ struct AddTaskField: View {
     private func accept(_ tag: String) {
         text = TagAutocomplete.accept(tag, in: text)
         dismissedText = nil
+    }
+}
+
+/// The add field's suggested category: its colour dot, its name and ⇥. Click or Tab adds it.
+private struct CategoryChip: View {
+    let name: String
+    let color: CategoryColor?
+    let onAccept: () -> Void
+
+    var body: some View {
+        Button(action: onAccept) {
+            HStack(spacing: 4) {
+                Circle().fill(color?.color ?? Theme.accent).frame(width: 7, height: 7)
+                Text(name)
+                Text("⇥").foregroundStyle(.tertiary)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .overlay(Capsule().stroke(Theme.hairline))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Add the \(name) category (Tab). Suggested from the words you typed and how you've sorted similar tasks before; Esc hides it.")
+        .accessibilityLabel("Suggested category: \(name)")
+        .accessibilityHint("Press Tab to add it")
     }
 }
 
@@ -1360,6 +1469,11 @@ struct EmptyState: View {
 struct DeadlineLabel: View {
     let deadline: Date
     let isDone: Bool
+    /// When given, an overdue label is a menu that moves the deadline in place (nil removes it),
+    /// so a missed day takes one click to fix instead of a right-click and a submenu.
+    var onMove: ((Date?) -> Void)?
+    /// Opens the Pick a Date… sheet.
+    var onPick: (() -> Void)?
 
     static func text(for deadline: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
         let today = calendar.startOfDay(for: now)
@@ -1383,12 +1497,55 @@ struct DeadlineLabel: View {
     private var isToday: Bool { Calendar.current.isDateInToday(deadline) }
 
     var body: some View {
+        if isOverdue, let onMove {
+            OverdueMenu(deadline: deadline, onMove: onMove, onPick: onPick) { label }
+        } else {
+            label
+                .help("Due \(deadline.formatted(date: .complete, time: .omitted))")
+                .accessibilityLabel(Self.spokenText(for: deadline, isDone: isDone))
+        }
+    }
+
+    private var label: some View {
         Label(Self.text(for: deadline), systemImage: isOverdue ? "exclamationmark.circle" : "calendar")
             .labelStyle(DeadlineLabelStyle())
             .font(.caption.weight(isOverdue || isToday ? .semibold : .regular))
             .foregroundStyle(isDone ? AnyShapeStyle(.tertiary) : isOverdue ? AnyShapeStyle(Theme.terracotta) : AnyShapeStyle(.secondary))
-            .help("Due \(deadline.formatted(date: .complete, time: .omitted))")
-            .accessibilityLabel(Self.spokenText(for: deadline, isDone: isDone))
+    }
+}
+
+/// The overdue label as a menu: Today, Tomorrow, In a Week, Pick a Date…, Remove Deadline.
+private struct OverdueMenu<Content: View>: View {
+    let deadline: Date
+    let onMove: (Date?) -> Void
+    let onPick: (() -> Void)?
+    @ViewBuilder let content: () -> Content
+
+    private var today: Date { Calendar.current.startOfDay(for: Date()) }
+    private func days(_ n: Int) -> Date? { Calendar.current.date(byAdding: .day, value: n, to: today) }
+
+    var body: some View {
+        Menu {
+            Button("Today") { onMove(today) }
+            Button("Tomorrow") { onMove(days(1)) }
+            Button("In a Week") { onMove(days(7)) }
+            if let onPick { Button("Pick a Date…", action: onPick) }
+            Divider()
+            Button("Remove Deadline") { onMove(nil) }
+        } label: {
+            content()
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(helpText)
+        .accessibilityLabel(DeadlineLabel.spokenText(for: deadline, isDone: false))
+        .accessibilityHint("Opens a menu to move or remove the deadline")
+    }
+
+    private var helpText: String {
+        "Was due " + deadline.formatted(date: .complete, time: .omitted) + ". Click to move it."
     }
 }
 

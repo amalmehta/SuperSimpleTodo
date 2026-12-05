@@ -12,6 +12,7 @@ final class TaskStoreTests: XCTestCase {
     }
 
     override func tearDown() {
+        FileSaver.flush()   // a background save can be mid-write
         try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent())
     }
 
@@ -141,7 +142,7 @@ final class TaskStoreTests: XCTestCase {
     }
 
     func testFreshStoreHasStarterTags() {
-        // The seven starter categories, then Daily (Fitness and Study fold into Health and Learning).
+        // The eight starter categories, then Daily (Fitness and Study fold into Health and Learning).
         XCTAssertEqual(TaskStore(fileURL: fileURL).tags, Categories.starter.map(\.name) + ["Daily"])
     }
 
@@ -198,8 +199,9 @@ final class TaskStoreTests: XCTestCase {
     private func installSectionsFixture() throws -> URL {
         let dir = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/SectionsVersion")
+        // Read from the test bundle's copy, not the source folder: a fresh ad-hoc build reading the
+        // project folder (on the Desktop) can wait on a macOS folder-access check.
+        let fixture = try XCTUnwrap(Bundle(for: TaskStoreTests.self).resourceURL)
         for name in ["Tasks.json", "Sections.json", "Activity.json"] {
             try FileManager.default.copyItem(at: fixture.appendingPathComponent(name),
                                              to: dir.appendingPathComponent(name))
@@ -277,6 +279,7 @@ final class TaskStoreTests: XCTestCase {
     func testTagsVersionFilesAreNotMigrated() throws {
         let store = TaskStore(fileURL: fileURL)
         store.add("Plan week #work")
+        store.flush()
         let saved = try Data(contentsOf: fileURL)
         let reloaded = TaskStore(fileURL: fileURL)
         XCTAssertEqual(reloaded.tasks.map(\.tags), [["Work"]])
@@ -473,10 +476,12 @@ final class TaskStoreTests: XCTestCase {
     func testDeadlineIsSavedAsPlainDate() throws {
         let store = TaskStore(fileURL: fileURL)
         store.add("Plan @2026-11-02")
+        store.flush()
         let saved = try String(contentsOf: fileURL, encoding: .utf8)
         XCTAssertTrue(saved.contains("\"deadline\" : \"2026-11-02\""), saved)
         XCTAssertEqual(TaskStore(fileURL: fileURL).tasks[0].deadline, store.tasks[0].deadline)
         store.add("Nothing due")   // a task without a deadline writes no deadline key
+        store.flush()
         XCTAssertEqual(try String(contentsOf: fileURL, encoding: .utf8).components(separatedBy: "\"deadline\"").count, 2)
     }
 

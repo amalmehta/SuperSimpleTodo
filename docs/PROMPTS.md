@@ -87,3 +87,59 @@ The prompts given in each session, word for word and in order, each with a line 
 8. Answers in the question widget: "Use it a few days first", plus "Category for many tasks at once", "Colour dots in # suggestions", "Click the balance bar to filter", and "You drive, I watch"; then, asked about the conflict, "Build the three now".
 
    Led to the three changes, one new test (116 in all), and a hands-on check of the category menus, filtering and the new pieces.
+
+## 2026-12-02 — "0, 2, 3": two additions, three improvements, and a Purchases category
+
+1. > super_simple_todo: update this existing project. It's already built, so change what's here rather than starting it again.
+   >
+   > What I want changed, in my words:
+   > 0, 2, 3
+   >
+   > How to go about it:
+   > - Read super_simple_todo.md and follow its META-INSTRUCTIONS, then the README and docs, and work the way the project already does.
+   > - Edit what's here in place. Before rewriting a file wholesale or deleting anything, show me what would change and wait for my yes.
+   > - Keep the README and docs in step with what changes, and add a CHANGELOG line if the project keeps one.
+
+   Read as the shared N,N,N shortcut (0 to cut, 2 to add, 3 to improve). Led to reading the code and counting how the real data is used (no titles read): 8 of 14 open tasks untouched for 30+ days and all dismissed with Not Now, 5 overdue, nothing archived, no Time Machine, and every save on the main thread. Two additions and three improvements were proposed in the question widget, each with what it rests on and what would prove it wrong.
+
+2. Answers in the question widget: add "Review stuck tasks" and "Daily automatic backups"; improve "Fix overdue in place", "Check the unchecked by hand" and "Background save + failure alert"; Not Now on all 8 because "I still mean to do them"; "No, nothing backs it up".
+
+   Set the scope: all five. Review leads with Today and Keep. A throwaway timing test measured the main-thread cost of a change before touching the save code.
+
+3. > should be a "purchases" category
+
+   (Sent mid-way.) Led to two questions in the widget, then a Purchases category in its own olive colour, checked by script for contrast and distance from the other seven.
+
+4. Answers in the question widget: "Its own: errands & money"; "A category, one area".
+
+   Set the colour family (olive, between green and amber) and that existing data gets Purchases once.
+
+5. > keep going
+
+   (After the build had stalled on a heavily loaded Mac.) Led to splitting the three slowest SwiftUI bodies so they type-check in seconds instead of minutes, then the hands-on pass on a test copy, which found and fixed the untouched bar's wrapping buttons, a Review sheet too wide for the window, unnamed Review buttons, and no VoiceOver route to the Overdue menu.
+
+6. > Yes, install it
+
+   Led to installing the Release build in /Applications.
+
+7. > do it
+
+   Led to committing the work (d259038), with no attribution lines.
+
+8. The create-PR command (repository, branch and base named, not a draft).
+
+   Led to pull request #6.
+
+## 2026-12-04 — "1, 3,3": one cut, three additions, three improvements
+
+1. > 1, 3,3
+
+   Read as the shared N,N,N shortcut (1 to cut, 3 to add, 3 to improve). Led to reading the code and counting how the real data is used (no titles read): activity on 14 of 58 days, 3 overdue tasks kept in Review without a new date, 9 of 10 completions with no category, priority changes in bursts, and notes, links and repeats unused. Seven ranked options were proposed in the question widget, each with what it rests on.
+
+2. Answers in the question widget: cut "Fold it in (Recommended)"; add "Desktop widget (Recommended)", "Deadlines in Apple Calendar" and "Siri / Shortcuts / Spotlight"; improve "Review fixes stale dates (Recommended)", "Suggest a category on add" and "Priority keys in Review".
+
+   Set the scope: all seven.
+
+3. Answers in the question widget: "Rarely use ⌃⌥Space" (so Siri and Shortcuts are worth adding); "On My Mac, iCloud opt-in" (where the calendar lives); "Titles" (the widget shows titles, with a tick button per row).
+
+   Led to the build: the brief taking over the untouched bar, Review's dates and priority keys, the category chip, Calendar sync, two Siri actions and the Needs You Today widget, 21 new tests (158 in all), and fixes to two older tests that depended on timing and on the project's folder.

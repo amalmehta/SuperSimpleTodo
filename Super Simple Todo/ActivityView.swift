@@ -281,15 +281,7 @@ struct CategoryBalanceBar: View {
             } else {
                 GeometryReader { geo in
                     HStack(spacing: 2) {
-                        ForEach(shares) { share in
-                            Rectangle()
-                                .fill(fill(share))
-                                .frame(width: max(3, (geo.size.width - CGFloat(shares.count - 1) * 2)
-                                                  * CGFloat(share.count) / CGFloat(total)))
-                                .contentShape(Rectangle())
-                                .onTapGesture { if let name = share.name { onSelect?(name) } }
-                                .help(share.name.map { "\($0): \(share.count). Click to show its tasks" } ?? "No category: \(share.count)")
-                        }
+                        ForEach(shares) { share in segment(share, width: geo.size.width) }
                     }
                     .clipShape(Capsule())
                 }
@@ -306,6 +298,20 @@ struct CategoryBalanceBar: View {
             }
         }
         .accessibilityValue(total == 0 ? "None yet" : shares.map { "\($0.label) \($0.count)" }.joined(separator: ", "))
+    }
+
+    /// One share's slice of the bar, in proportion to its count (at least 3 pt so a small one stays visible).
+    /// Kept out of `body` so the compiler type-checks it on its own (inside, it took minutes).
+    private func segment(_ share: CategoryShare, width: CGFloat) -> some View {
+        let gaps: CGFloat = CGFloat(shares.count - 1) * 2
+        let fraction: CGFloat = CGFloat(share.count) / CGFloat(total)
+        let help: String = share.name.map { "\($0): \(share.count). Click to show its tasks" } ?? "No category: \(share.count)"
+        return Rectangle()
+            .fill(fill(share))
+            .frame(width: max(3, (width - gaps) * fraction))
+            .contentShape(Rectangle())
+            .onTapGesture { if let name = share.name { onSelect?(name) } }
+            .help(help)
     }
 
     private func fill(_ share: CategoryShare) -> Color {
